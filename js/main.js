@@ -3,11 +3,12 @@ import { WIREFRAME as WIRE_BASE } from './shapes.js';
 import { PARTICLE_NAMES, createParticles, renderParticles } from './particles.js';
 import {
   MODES, installStyles, createCanvas, clearCanvas,
-  drawWire, drawShade, drawShadow, toHTML
+  drawWire, drawShade, drawShadow, drawDots, drawGlow, drawDensity,
+  shadeParticles, applyTrail, toHTML
 } from './render.js';
 
 // Файлы с фигурами. Каждый грузится отдельно: сломанный не ломает остальные.
-const EXTRA_FILES = ['./shapes2.js', './shapes3.js', './shapes-extra.js'];
+const EXTRA_FILES = ['./shapes2.js', './shapes3.js', './shapes4.js', './shapes-extra.js'];
 
 // ---------- Каркасные фигуры ----------
 const WIREFRAME = {};
@@ -49,12 +50,15 @@ let dir = 1;
 let paused = false;
 let ax = 0, ay = 0;
 let modeIdx = 0;
+let light = false;
+let trailOn = true;
 
 // ---------- DOM ----------
 const $screen = document.getElementById('screen');
 const $probe = document.getElementById('probe');
 const $select = document.getElementById('shapeSelect');
 const $status = document.getElementById('status');
+let $btnMode, $btnBg, $btnTrail;
 
 // ---------- Состояние ----------
 let cellW = 8, cellH = 16, W = 80, H = 24;
@@ -81,6 +85,34 @@ function buildSelect() {
   g2.label = 'Особые';
   for (const n of PARTICLE_NAMES) g2.append(new Option(n, n));
   $select.replaceChildren(g1, g2);
+}
+
+// ---------- Кнопки ----------
+function mkButton(action) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  // Не даём кнопке забрать фокус: иначе Space нажмёт её вместо паузы
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  b.addEventListener('click', action);
+  return b;
+}
+
+function buildTools() {
+  const tools = document.createElement('div');
+  tools.id = 'tools';
+  $btnMode = mkButton(cycleMode);
+  $btnBg = mkButton(toggleBg);
+  $btnTrail = mkButton(toggleTrail);
+  tools.append($btnMode, $btnBg, $btnTrail);
+  document.body.append(tools);
+}
+
+function updateTools() {
+  $btnMode.textContent = `Режим: ${isParticle ? 'Частицы' : MODES[modeIdx].label}`;
+  $btnBg.textContent = `Фон: ${light ? 'белый' : 'чёрный'}`;
+  $btnTrail.textContent = `След: ${trailOn ? 'вкл' : 'выкл'}`;
+  $btnMode.disabled = isParticle;
+  $btnTrail.disabled = !isParticle;
 }
 
 // ---------- Рёбра: плоский [a,b,a,b] или вложенный [[a,b],...] ----------
@@ -117,6 +149,7 @@ function loadShape(name) {
   model = null;
   pstate = null;
   lastError = '';
+  cv.trail.fill(0);
   try {
     if (isParticle) {
       pstate = createParticles(name, Math.random);
@@ -148,11 +181,27 @@ function resetSettings() {
   dir = 1;
 }
 
+// ---------- Действия (клавиши и кнопки используют одни и те же) ----------
+function cycleMode() {
+  modeIdx = (modeIdx + 1) % MODES.length;
+}
+
+function toggleBg() {
+  light = !light;
+  document.documentElement.classList.toggle('light', light);
+}
+
+function toggleTrail() {
+  trailOn = !trailOn;
+  if (!trailOn) cv.trail.fill(0);
+}
+
 // ---------- Клавиши: физическая клавиша важнее раскладки ----------
-const RU_TO_LAT = { 'я': 'z', 'ч': 'x', 'т': 'n', 'з': 'p', 'к': 'r', 'в': 'd', 'ь': 'm' };
+const RU_TO_LAT = { 'я': 'z', 'ч': 'x', 'т': 'n', 'з': 'p', 'к': 'r', 'в': 'd', 'ь': 'm', 'и': 'b', 'е': 't' };
 
 function keyOf(e) {
   if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+  if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
   const k = (e.key || '').toLowerCase();
   return RU_TO_LAT[k] ?? k;
 }
@@ -187,7 +236,15 @@ window.addEventListener('keydown', (e) => {
     case 'p':
       shiftShape(-1); break;
     case 'm':
-      modeIdx = (modeIdx + 1) % MODES.length; break;
+      cycleMode(); break;
+    case 'b':
+      toggleBg(); break;
+    case 't':
+      toggleTrail(); break;
+    case '1': case '2': case '3': case '4': case '5': case '6':
+      if (+k <= MODES.length) modeIdx = +k - 1;
+      else handled = false;
+      break;
     case 'escape':
       resetSettings(); break;
     default:
@@ -222,33 +279,34 @@ function render(dt) {
         w: W, h: H, grid: cv.ch, zbuf: cv.z
       });
     }
+    shadeParticles(cv);
+    if (trailOn) applyTrail(cv);
     info = 'particles';
-    modeLabel = 'Частицы';
+    modeLabel = 'Частицы' + (trailOn ? ' +след' : '');
   } else if (model) {
     const view = { ax, ay, cx, cy, scale, depthCull: SETTINGS.depthCull };
-    const mode = MODES[modeIdx];
-    if (mode.id === 'shade') {
-      drawShade(cv, model, view);
-    } else if (mode.id === 'shadow') {
-      drawShadow(cv, model, view);
-      drawWire(cv, model, view);
-    } else {
-      drawWire(cv, model, view);
-    }
+    const id = MODES[modeIdx].id;
+    if (id === 'shade') drawShade(cv, model, view);
+    else if (id === 'shadow') { drawShadow(cv, model, view); drawWire(cv, model, view); }
+    else if (id === 'dots') drawDots(cv, model, view);
+    else if (id === 'glow') drawGlow(cv, model, view);
+    else if (id === 'density') drawDensity(cv, model, view);
+    else drawWire(cv, model, view);
     info = `edges=${model.edges.length / 2}`;
-    modeLabel = mode.label;
+    modeLabel = `${MODES[modeIdx].label} (${modeIdx + 1}/${MODES.length})`;
   } else {
     info = 'error';
     modeLabel = '-';
   }
 
   $screen.innerHTML = toHTML(cv);
+  updateTools();
 
   if (SETTINGS.showStatus) {
     const loadInfo = loadErrors.length ? 'LOAD ERROR: ' + loadErrors.join('; ') + ' | ' : '';
     $status.textContent = lastError
       ? loadInfo + 'ERROR: ' + lastError
-      : loadInfo + `Shape: ${curName} | ${info} | Mode: ${modeLabel} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | M=mode R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
+      : loadInfo + `Shape: ${curName} | ${info} | Mode: ${modeLabel} | BG: ${light ? 'white' : 'black'} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | M/1-6=mode B=bg T=trail R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
   }
 }
 
@@ -274,6 +332,7 @@ async function boot() {
   WIRE_NAMES = Object.keys(WIREFRAME);
   ALL = [...WIRE_NAMES, ...PARTICLE_NAMES];
   buildSelect();
+  buildTools();
   layout();
   const hashMatch = location.hash.match(/shape=([^&]+)/);
   loadShape(hashMatch ? decodeURIComponent(hashMatch[1]) : SETTINGS.shape);
