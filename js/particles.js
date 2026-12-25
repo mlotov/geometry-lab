@@ -1,17 +1,16 @@
 // Особые фигуры (частицы). Порт из cube.ps1: та же математика, те же символы.
-// blackhole и galaxy - со своим состоянием (как в ps1). Остальные 10 - общая система.
-
+// blackhole и galaxy - со своим состоянием (как в ps1). Остальные - общая система (SHARED).
 const TAU = Math.PI * 2;
 const PAL = '.:-=+*#@';
 const TILT_C = Math.cos(0.38), TILT_S = Math.sin(0.38);
 const frac = v => v - Math.floor(v);
-
 export const PARTICLE_NAMES = [
   'blackhole', 'galaxy',
   'supernova', 'fountain', 'aurora', 'nebula', 'comet',
   'tornado', 'wormhole', 'pulsar', 'snowfall', 'plasma',
+  'ember', 'rain', 'meteor_shower', 'fireflies', 'bubbles',
+  'starfield', 'smoke', 'confetti', 'quasar', 'eclipse',
 ];
-
 export function createParticles(name, rnd = Math.random) {
   const st = { name, rnd, NP: 0, bhAngle: 0, animT: 0, spinY: 0 };
   if (name === 'blackhole') initBlackhole(st);
@@ -19,7 +18,6 @@ export function createParticles(name, rnd = Math.random) {
   else initShared(st);
   return st;
 }
-
 export function renderParticles(st, env) {
   // как в ps1: bhAngle обновляется для всех особых фигур
   st.bhAngle += 0.35 * env.speed * env.dt * env.dir;
@@ -27,7 +25,6 @@ export function renderParticles(st, env) {
   else if (st.name === 'galaxy') renderGalaxy(st, env);
   else renderShared(st, env);
 }
-
 // Запись символа с z-буфером (как в ps1: z >= zbuf)
 function plot(env, sx, sy, z, ch) {
   if (sx < 0 || sx >= env.w || sy < 0 || sy >= env.h) return;
@@ -37,7 +34,6 @@ function plot(env, sx, sy, z, ch) {
     env.grid[idx] = ch;
   }
 }
-
 // ---------- чёрная дыра ----------
 function initBlackhole(st) {
   const r = st.rnd, NP = 700;
@@ -49,12 +45,10 @@ function initBlackhole(st) {
     st.pY.push((r() - 0.5) * 0.07);
   }
 }
-
 function renderBlackhole(st, env) {
   const { cx, cy, scale, dt, speed, dir, w, h, grid } = env;
   const { pR, pTh, pSp, pY, NP } = st;
   const cosTilt = 0.52;
-
   for (let k = 0; k < NP; k++) {
     let r = pR[k], th = pTh[k];
     const omega = (1.8 * speed) / (0.18 + r * r) * dir;
@@ -66,24 +60,20 @@ function renderBlackhole(st, env) {
       pSp[k] = 0.85 + st.rnd() * 0.35;
     }
     pR[k] = r; pTh[k] = th;
-
     const sp = th + 1.7 * (r + 0.08);
     const px = r * Math.cos(sp);
     const py = r * Math.sin(sp) * cosTilt;
     const pz = r * Math.sin(sp) * 0.15 + pY[k];
     const sx = Math.round(cx + px * scale * 1.15);
     const sy = Math.round(cy + py * scale * 1.15);
-
     let ch;
     if (r < 0.22) ch = ' ';
     else if (r < 0.36) ch = k % 2 === 0 ? '0' : '1';
     else if (r < 0.55) ch = (sx + sy + k) % 3 === 0 ? '1' : '0';
     else if (r < 0.8) ch = k % 3 === 0 ? '1' : 'o';
     else ch = k % 5 < 2 ? '.' : 'o';
-
     plot(env, sx, sy, pz + r, ch);
   }
-
   // горизонт событий: кольцо без z-буфера (как в ps1)
   const hr = 0.17 * scale * 1.15;
   for (let a = 0; a < 80; a++) {
@@ -94,7 +84,6 @@ function renderBlackhole(st, env) {
       grid[hy * w + hx] = a % 3 === 0 ? '1' : '0';
   }
 }
-
 // ---------- галактика ----------
 function initGalaxy(st) {
   const r = st.rnd, NP = 900, bulgeN = Math.floor(NP * 0.18);
@@ -115,17 +104,14 @@ function initGalaxy(st) {
     }
   }
 }
-
 function renderGalaxy(st, env) {
   const { cx, cy, scale, dt, speed, dir } = env;
   const cosTilt = 0.52, sinTilt = 0.85;
-
   for (let k = 0; k < st.NP; k++) {
     const r = st.pR[k];
     const omega = 0.75 * speed / (0.22 + r) * dir;
     const th = st.pTh[k] + omega * dt;
     st.pTh[k] = th;
-
     const gx = r * Math.cos(th);
     const gz = r * Math.sin(th);
     const gy = st.pY[k] + 0.03 * Math.sin(th * 4 + r * 8);
@@ -133,18 +119,15 @@ function renderGalaxy(st, env) {
     const rz = gy * sinTilt + gz * cosTilt;
     const sx = Math.round(cx + gx * scale);
     const sy = Math.round(cy + ry * scale);
-
     let ch;
     if (r < 0.16) ch = k % 2 === 0 ? '1' : '0';
     else if (r < 0.5) ch = k % 3 === 0 ? '0' : 'o';
     else if (r < 0.75) ch = k % 3 === 0 ? '1' : 'o';
     else ch = k % 4 === 0 ? '1' : '.';
-
     plot(env, sx, sy, rz, ch);
   }
 }
-
-// ---------- общая система для 10 новых особых фигур ----------
+// ---------- общая система для остальных особых фигур ----------
 function initShared(st) {
   const r = st.rnd, NP = 900;
   st.NP = NP;
@@ -158,7 +141,6 @@ function initShared(st) {
     });
   }
 }
-
 // Каждая функция пишет в o: [gx, gy, gz, яркость]
 const SHARED = {
   supernova(p, t, o) {
@@ -167,7 +149,6 @@ const SHARED = {
     o[0] = p.ux * rad; o[1] = p.uy * rad; o[2] = p.uz * rad;
     o[3] = ph < 0.06 ? 1 : (1 - ph) * (0.5 + 0.5 * p.rb);
   },
-
   fountain(p, t, o) {
     const life = 2.2;
     let tau = t * 0.9 + p.ra * life;
@@ -185,7 +166,6 @@ const SHARED = {
       o[3] = 0.4 + 0.6 * (1 - tau / life);
     }
   },
-
   aurora(p, t, o) {
     const ang = p.ra * TAU;
     const gy = (2 * p.rb - 1) * 0.95;
@@ -194,7 +174,6 @@ const SHARED = {
     const wv = Math.sin(2.5 * ang + t * 1.3 + 4 * gy);
     o[3] = 0.2 + 0.8 * (wv * 0.5 + 0.5);
   },
-
   nebula(p, t, o) {
     const rad = Math.min(1.1, 0.35 * Math.sqrt(-2 * Math.log(p.ra + 0.0001)));
     const jit = 0.05 + 0.04 * p.rc;
@@ -203,7 +182,6 @@ const SHARED = {
     o[2] = p.uz * rad + jit * Math.sin(t * 1.3 + p.ra * 12);
     o[3] = 0.15 + 0.85 * Math.max(0, 1 - rad);
   },
-
   comet(p, t, o) {
     const tk = t * 0.9 - p.ra * 1.4;
     o[0] = 0.95 * Math.cos(tk) + p.ux * 0.1 * p.ra;
@@ -211,7 +189,6 @@ const SHARED = {
     o[2] = 0.6 * Math.sin(tk) + p.uz * 0.1 * p.ra;
     o[3] = 0.1 + 0.9 * Math.pow(1 - p.ra, 2);
   },
-
   tornado(p, t, o) {
     const hh = frac(t * 0.35 + p.ra);
     const rad = 0.06 + 0.95 * Math.pow(hh, 1.4);
@@ -221,7 +198,6 @@ const SHARED = {
     o[2] = Math.sin(ang) * rad;
     o[3] = 0.3 + 0.7 * hh;
   },
-
   wormhole(p, t, o) {
     const ss = frac(p.ra + t * 0.08);
     const zz = 2 * ss - 1;
@@ -232,7 +208,6 @@ const SHARED = {
     o[2] = Math.sin(ang) * rad;
     o[3] = 0.35 + 0.65 * zz * zz;
   },
-
   pulsar(p, t, o) {
     if (p.rc < 0.14) {
       o[0] = p.ux * 0.14; o[1] = p.uy * 0.14; o[2] = p.uz * 0.14;
@@ -249,7 +224,6 @@ const SHARED = {
       o[3] = (1 - 0.5 * p.rb) * (0.7 + 0.3 * Math.sin(t * 20 + p.ra * 30));
     }
   },
-
   snowfall(p, t, o) {
     const fl = frac(p.ra + t * (0.05 + 0.07 * p.rb));
     o[1] = 1 - 2 * fl;
@@ -259,22 +233,121 @@ const SHARED = {
     o[2] = Math.sin(ang) * rad;
     o[3] = 0.45 + 0.55 * p.rb;
   },
-
   plasma(p, t, o) {
     const wv = 0.07 * Math.sin(3 * t + 6 * p.ux + 4 * p.uz) + 0.05 * Math.sin(5 * t + 8 * p.uy);
     const rad = 0.85 + 0.12 * p.rb + wv;
     o[0] = p.ux * rad; o[1] = p.uy * rad; o[2] = p.uz * rad;
     o[3] = 0.45 + 0.3 * Math.sin(4 * t + 10 * p.ra) + 0.25 * p.rb;
   },
+  ember(p, t, o) {
+    const fl = frac(p.ra + t * (0.1 + 0.12 * p.rb));
+    o[0] = (2 * p.rb - 1) * 0.5 + 0.1 * Math.sin(t * 2 + p.rc * TAU) * fl;
+    o[1] = -0.95 + 1.9 * fl;
+    o[2] = (2 * p.rc - 1) * 0.5 + 0.1 * Math.cos(t * 1.7 + p.ra * TAU) * fl;
+    o[3] = (1 - fl) * (0.6 + 0.4 * Math.sin(t * 12 + p.ra * 40));
+  },
+  rain(p, t, o) {
+    const fl = frac(p.ra + t * (0.6 + 0.4 * p.rb));
+    o[0] = (2 * p.rb - 1) * 0.95 + 0.2 * (1 - 2 * fl);
+    o[1] = 1 - 2 * fl;
+    o[2] = (2 * p.rc - 1) * 0.95;
+    o[3] = 0.25 + 0.75 * fl;
+  },
+  meteor_shower(p, t, o) {
+    const g = Math.floor(p.rc * 6);
+    const gx = frac(g * 0.618) * 2 - 1;
+    const gz = frac(g * 0.382) * 2 - 1;
+    const ph = frac(t * 0.35 + g / 6);
+    const f = frac(ph - p.rb * 0.25);
+    o[0] = 1.1 - 2.2 * f + 0.03 * p.ux;
+    o[1] = 1.0 - 2.0 * f + 0.2 * gx;
+    o[2] = gz * 0.9 + 0.03 * p.uz;
+    o[3] = (1 - p.rb) * Math.sin(Math.PI * f);
+  },
+  fireflies(p, t, o) {
+    const rad = 0.35 + 0.6 * p.ra;
+    o[0] = p.ux * rad + 0.12 * Math.sin(t * 0.6 + p.rb * TAU);
+    o[1] = p.uy * rad + 0.12 * Math.cos(t * 0.5 + p.rc * TAU);
+    o[2] = p.uz * rad + 0.12 * Math.sin(t * 0.7 + p.ra * TAU);
+    const pulse = Math.max(0, Math.sin(t * 1.5 + p.rc * TAU));
+    o[3] = 0.05 + 0.95 * pulse * pulse * pulse * pulse;
+  },
+  bubbles(p, t, o) {
+    const fl = frac(p.ra + t * (0.07 + 0.07 * p.rb));
+    const rad = 0.2 + 0.7 * p.rc;
+    const ang = p.rb * TAU + 0.6 * Math.sin(t * 0.8 + p.ra * TAU);
+    o[0] = Math.cos(ang) * rad;
+    o[1] = -0.95 + 1.9 * fl;
+    o[2] = Math.sin(ang) * rad;
+    o[3] = fl > 0.92 ? 0 : (0.35 + 0.65 * p.rb) * (0.7 + 0.3 * Math.sin(t * 3 + p.ra * TAU));
+  },
+  starfield(p, t, o) {
+    const fl = frac(p.ra + t * (0.03 + 0.05 * p.rb));
+    o[0] = (2 * fl - 1);
+    o[1] = (2 * p.rb - 1) * 0.9;
+    o[2] = (2 * p.rc - 1) * 0.9;
+    o[3] = 0.35 + 0.65 * Math.abs(Math.sin(t * (1 + 2 * p.rc) + p.ra * TAU));
+  },
+  smoke(p, t, o) {
+    const fl = frac(p.ra + t * (0.08 + 0.05 * p.rb));
+    const ang = p.rb * TAU + 1.6 * fl + 0.25 * Math.sin(t * 0.7 + p.rc * TAU);
+    const rad = (0.08 + 0.7 * fl) * (0.6 + 0.8 * p.rc);
+    o[0] = Math.cos(ang) * rad;
+    o[1] = -0.9 + 1.8 * fl;
+    o[2] = Math.sin(ang) * rad;
+    o[3] = 0.1 + 0.5 * Math.sin(Math.PI * fl);
+  },
+  confetti(p, t, o) {
+    const fl = frac(p.ra + t * (0.05 + 0.06 * p.rb));
+    o[0] = (2 * p.rb - 1) * 0.9 + 0.2 * Math.sin(t * 1.5 + p.rc * TAU);
+    o[1] = 1 - 2 * fl;
+    o[2] = (2 * p.rc - 1) * 0.9 + 0.15 * Math.cos(t * 1.1 + p.ra * TAU);
+    o[3] = 0.25 + 0.75 * Math.abs(Math.cos(t * 4 + p.ra * 30));
+  },
+  quasar(p, t, o) {
+    if (p.rc < 0.3) {
+      // аккреционный диск, вращается
+      const base = p.ra * TAU;
+      const ang = base + t * 0.8;
+      const r = 0.3 + 0.55 * p.rb;
+      o[0] = Math.cos(ang) * r;
+      o[1] = p.uy * 0.02;
+      o[2] = Math.sin(ang) * r;
+      o[3] = 0.5 + 0.5 * Math.sin(3 * base - t * 2);
+    } else {
+      // джеты вдоль оси Y
+      const sg = p.ra < 0.5 ? 1 : -1;
+      const s = frac(p.rb + t * 0.3);
+      o[0] = p.ux * 0.03 * (0.5 + s);
+      o[1] = sg * (0.05 + 0.95 * s);
+      o[2] = p.uz * 0.03 * (0.5 + s);
+      o[3] = (1 - s) * (0.7 + 0.3 * p.rc);
+    }
+  },
+  eclipse(p, t, o) {
+    const ang = p.ra * TAU;
+    if (p.rc < 0.7) {
+      // корона: лучи, мерцают
+      const r = 0.55 + 0.4 * p.rb;
+      o[0] = Math.cos(ang) * r;
+      o[1] = Math.sin(ang) * r;
+      o[2] = p.uz * 0.06;
+      o[3] = 0.1 + 0.6 * Math.pow(Math.max(0, Math.sin(7 * ang + t * 1.5)), 2);
+    } else {
+      // кольцо у края диска луны, блик бегает по кругу
+      o[0] = Math.cos(ang) * 0.42;
+      o[1] = Math.sin(ang) * 0.42;
+      o[2] = p.uz * 0.04;
+      o[3] = Math.pow(Math.max(0, Math.cos(ang - t * 0.6)), 8);
+    }
+  },
 };
-
 function renderShared(st, env) {
   const { cx, cy, scale, dt, speed, dir } = env;
   st.animT += dt * speed * dir;
   st.spinY += 0.5 * speed * dt * dir;
   const spC = Math.cos(st.spinY), spS = Math.sin(st.spinY);
   const fn = SHARED[st.name], o = st.buf, t = st.animT;
-
   for (let k = 0; k < st.NP; k++) {
     fn(st.P[k], t, o);
     // наклон (ось X), затем вращение вокруг Y
