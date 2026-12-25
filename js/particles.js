@@ -1,5 +1,6 @@
 // Особые фигуры (частицы). Порт из cube.ps1: та же математика, те же символы.
 // blackhole и galaxy - со своим состоянием (как в ps1). Остальные - общая система (SHARED).
+import { EXTRA_SHARED } from './particles-extra.js';
 const TAU = Math.PI * 2;
 const PAL = '.:-=+*#@';
 const TILT_C = Math.cos(0.38), TILT_S = Math.sin(0.38);
@@ -7,7 +8,7 @@ const frac = v => v - Math.floor(v);
 // детерминированный псевдослучайный 0..1 по целому n (для повторяемых событий)
 const hash1 = n => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 export const PARTICLE_NAMES = [
-  'blackhole', 'galaxy',
+  'blackhole', 'blackhole_deep', 'galaxy',
   'supernova', 'fountain', 'aurora', 'nebula', 'comet',
   'tornado', 'wormhole', 'pulsar', 'snowfall', 'plasma',
   'ember', 'rain', 'meteor_shower', 'fireflies', 'bubbles',
@@ -31,10 +32,34 @@ export const PARTICLE_NAMES = [
   'wind_swirl', 'rainbow_spiral', 'hologram_grid', 'circuit_trace', 'data_stream',
   'scan_beam', 'gravity_lens', 'solar_wind', 'moons_field', 'phoenix_feathers',
   'dragon_breath', 'magic_portal', 'ghost_trail', 'fire_bird', 'stardust_trail',
+  // 100 новых особых фигур: космос, техника, природа, магия
+  'pulsar_wind', 'magnetar_field', 'neutron_star', 'red_giant', 'white_dwarf',
+  'protostar', 'stellar_nursery', 'dark_nebula', 'crab_nebula', 'ring_nebula',
+  'helix_nebula', 'planetary_nebula', 'solar_prominence', 'sunspot_cycle', 'aurora_oval',
+  'zodiacal_dust', 'kuiper_belt', 'oort_cloud', 'comet_ion_tail', 'asteroid_impact',
+  'impact_sparks', 'gas_giant', 'ice_giant', 'lava_planet', 'ocean_planet',
+  'tidal_locked', 'rogue_planet', 'exoplanet_transit', 'binary_pulsar', 'triple_star',
+  'globular_cluster', 'open_cluster', 'dark_matter_halo', 'cosmic_web', 'cosmic_string',
+  'bar_galaxy', 'spiral_arms', 'ring_galaxy', 'quasar_plume', 'blazar_beam',
+  'gamma_burst', 'gravity_wave',
+  'warp_bubble', 'hyperdrive_ring', 'energy_shield', 'force_field', 'plasma_cannon',
+  'laser_array', 'ion_drive', 'tesla_coil', 'quantum_foam', 'particle_accelerator',
+  'hologram_planet', 'drone_swarm', 'nanobot_cloud', 'fusion_core', 'antimatter_ring',
+  'singularity_pulse', 'tachyon_stream', 'subspace_rift', 'photon_torus', 'data_constellation',
+  'neural_spark', 'circuit_heart', 'reactor_core', 'gyroscope_rig', 'drone_lattice',
+  'ion_thruster',
+  'monsoon', 'dust_devil', 'hailstorm', 'fog_bank', 'rainbow_mist',
+  'lightning_web', 'volcano_plume', 'lava_fountain', 'geyser_field', 'coral_bloom',
+  'plankton_glow', 'dandelion_seed', 'pollen_wind', 'maple_seeds', 'koi_vortex',
+  'moth_swarm', 'firefly_lantern', 'butterfly_wing', 'squid_glide', 'seahorse_drift',
+  'kelp_forest', 'leaf_storm',
+  'magic_carpet', 'rune_explosion', 'potion_smoke', 'spell_circle', 'phoenix_egg',
+  'dragon_scales', 'crystal_growth', 'alchemy_circle', 'star_chart', 'rune_shield',
 ];
 export function createParticles(name, rnd = Math.random) {
   const st = { name, rnd, NP: 0, bhAngle: 0, animT: 0, spinY: 0 };
   if (name === 'blackhole') initBlackhole(st);
+  else if (name === 'blackhole_deep') initBlackholeDeep(st);
   else if (name === 'galaxy') initGalaxy(st);
   else initShared(st);
   return st;
@@ -43,6 +68,7 @@ export function renderParticles(st, env) {
   // как в ps1: bhAngle обновляется для всех особых фигур
   st.bhAngle += 0.35 * env.speed * env.dt * env.dir;
   if (st.name === 'blackhole') renderBlackhole(st, env);
+  else if (st.name === 'blackhole_deep') renderBlackholeDeep(st, env);
   else if (st.name === 'galaxy') renderGalaxy(st, env);
   else renderShared(st, env);
 }
@@ -146,6 +172,151 @@ function renderGalaxy(st, env) {
     else if (r < 0.75) ch = k % 3 === 0 ? '1' : 'o';
     else ch = k % 4 === 0 ? '1' : '.';
     plot(env, sx, sy, rz, ch);
+  }
+}
+// ---------- детальная чёрная дыра: вид по диагонали ----------
+// Аккреционный диск в 3D, тень, линзированная дуга над тенью, фотонное кольцо, джеты и звёзды фона.
+const BH_PITCH = 0.62;               // наклон камеры к плоскости диска
+const BH_ROLL = 0.3;                 // поворот кадра: взгляд «по диагонали»
+const BH_CP = Math.cos(BH_PITCH), BH_SP = Math.sin(BH_PITCH);
+const BH_RC = Math.cos(BH_ROLL), BH_RS = Math.sin(BH_ROLL);
+function initBlackholeDeep(st) {
+  const r = st.rnd;
+  const disk = [], jet = [], beam = [], ring = [], stars = [];
+  const ND = 980, NJ = 120, NB = 140, NR = 90, NST = 150;
+  for (let k = 0; k < ND; k++) {
+    const rad = 0.2 + Math.pow(r(), 1.4) * 0.85;
+    const arm = k % 6;
+    disk.push({
+      rad,
+      th: arm * (TAU / 6) + rad * 7.8 + (r() - 0.5) * (0.3 + 0.75 * rad),
+      sp: 0.9 + r() * 0.2,
+      y: (r() - 0.5) * (0.01 + 0.055 * rad),
+      br: r(),
+    });
+  }
+  for (let k = 0; k < NJ; k++) {
+    jet.push({
+      y: 0.24 + Math.pow(r(), 1.5) * 0.7,
+      dir: k % 2 === 0 ? 1 : -1,
+      a: r() * TAU,
+      w: Math.sqrt(r()),
+      ln: 0.35 + r() * 0.65,
+    });
+  }
+  for (let k = 0; k < NB; k++) {
+    const top = k % 2 === 0;
+    const u = r();
+    const layer = Math.pow(r(), 0.7);
+    beam.push({
+      a: top ? 0.06 + 0.88 * u : Math.PI + 0.16 + 0.68 * u,
+      rad: top ? 0.225 + layer * 0.095 : 0.215 + layer * 0.045,
+      br: (top ? 1 : 0.7) * (1 - layer * 0.55) * (0.55 + 0.45 * r()),
+      sp: 0.6 + r() * 0.8,
+    });
+  }
+  for (let k = 0; k < NR; k++) {
+    ring.push({ a: (k / NR) * TAU, rad: 0.208 + r() * 0.012 });
+  }
+  for (let k = 0; k < NST; k++) {
+    const sx = (r() - 0.5) * 2.8;
+    const sy = (r() - 0.5) * 2.6;
+    if (Math.hypot(sx, sy) < 0.26) continue; // не светим сквозь тень
+    stars.push({ sx, sy, br: r(), tw: r() * TAU });
+  }
+  Object.assign(st, { disk, jet, beam, ring, stars, NP: ND + NJ + NB + NR + stars.length });
+}
+function renderBlackholeDeep(st, env) {
+  const { cx, cy, scale, dt, speed, dir } = env;
+  const { disk, jet, beam, ring, stars } = st;
+  const X = 1.8 * scale, Y = 0.9 * scale;
+  const dtS = dt * speed * dir;
+  st.animT += dtS;
+  // звёзды фона
+  for (let k = 0; k < stars.length; k++) {
+    const s = stars[k];
+    const tw = 0.6 + 0.4 * Math.sin(st.animT * 1.4 + s.tw);
+    const sx = Math.round(cx + s.sx * X);
+    const sy = Math.round(cy + s.sy * Y);
+    const ch = s.br > 0.82 ? '+' : (s.br > 0.5 ? ':' : '.');
+    plot(env, sx, sy, -9 + tw * 0.01, ch);
+  }
+  // аккреционный диск
+  const rSh = 0.19;
+  const spin = Math.floor(st.bhAngle * 6);
+  for (let k = 0; k < disk.length; k++) {
+    const d = disk[k];
+    const om = 2.6 / (0.16 + d.rad * Math.sqrt(d.rad));
+    d.th += om * dtS;
+    d.rad -= 0.016 * dtS * d.sp;
+    if (d.rad < rSh + 0.006) {
+      d.rad = 0.93 + st.rnd() * 0.1;
+      d.th = st.rnd() * TAU;
+      d.sp = 0.9 + st.rnd() * 0.2;
+      d.br = st.rnd();
+      d.y = (st.rnd() - 0.5) * (0.01 + 0.055 * d.rad);
+    }
+    const x = Math.cos(d.th) * d.rad;
+    const z = Math.sin(d.th) * d.rad;
+    // наклон камеры (X), затем поворот кадра (roll)
+    const yv = d.y * BH_CP - z * BH_SP;
+    const zv = d.y * BH_SP + z * BH_CP;
+    const ux = x * BH_RC - yv * BH_RS;
+    const uy = x * BH_RS + yv * BH_RC;
+    if (zv < 0 && ux * ux + uy * uy < 0.04) continue; // тень закрывает дальнюю сторону диска
+    const sx = Math.round(cx + ux * X);
+    const sy = Math.round(cy + uy * Y);
+    const dop = 0.5 + 0.5 * Math.cos(d.th);          // приближающаяся сторона ярче
+    const inner = Math.max(0, 1.15 - d.rad);
+    let b = (0.22 + 1.25 * inner) * (0.35 + 0.65 * dop) * (0.75 + 0.25 * d.br);
+    b += 0.08 * Math.sin(d.th * 7 - st.animT * 3);
+    let ch;
+    if (d.rad < 0.245) {
+      const hot = (k + spin) % 3;
+      ch = hot === 0 ? '@' : (hot === 1 ? '#' : '0');
+    } else {
+      ch = PAL[Math.max(0, Math.min(PAL.length - 1, Math.round(b * (PAL.length - 1))))];
+    }
+    plot(env, sx, sy, zv, ch);
+  }
+  // джеты вдоль полюсов
+  for (let k = 0; k < jet.length; k++) {
+    const j = jet[k];
+    j.y += 0.22 * dtS * j.ln;
+    if (j.y > 0.95) { j.y = 0.24; j.a = st.rnd() * TAU; }
+    const y = j.dir * j.y;
+    const spread = 0.012 + 0.085 * Math.pow(j.y - 0.2, 1.25);
+    const a = j.a + j.y * 3.5 - st.animT * 1.6 * j.dir;
+    const rad = spread * j.w;
+    const x = Math.cos(a) * rad;
+    const z = Math.sin(a) * rad;
+    const yv = y * BH_CP - z * BH_SP;
+    const zv = y * BH_SP + z * BH_CP;
+    const ux = x * BH_RC - yv * BH_RS;
+    const uy = x * BH_RS + yv * BH_RC;
+    if (zv < 0 && ux * ux + uy * uy < 0.036 && j.y < 0.6) continue; // тень закрывает дальний джет
+    const sx = Math.round(cx + ux * X);
+    const sy = Math.round(cy + uy * Y);
+    const b = Math.max(0.05, 0.9 - (j.y - 0.24) * 0.75) * j.ln;
+    plot(env, sx, sy, zv, b > 0.45 ? '|' : (b > 0.22 ? ':' : '.'));
+  }
+  // линзированная дуга диска: свет далёкой стороны огибает тень
+  for (let k = 0; k < beam.length; k++) {
+    const b = beam[k];
+    const a = b.a + Math.sin(st.animT * 0.4 + k) * 0.04 + st.bhAngle * 0.15;
+    const sx = Math.round(cx + Math.cos(a) * b.rad * X);
+    const sy = Math.round(cy + Math.sin(a) * b.rad * Y);
+    const lv = Math.max(0, Math.min(1, b.br * (0.8 + 0.2 * Math.sin(a * 9 + st.animT * 2))));
+    plot(env, sx, sy, 0.4, PAL[1 + Math.round(lv * (PAL.length - 2))]);
+  }
+  // фотонное кольцо у края тени
+  for (let k = 0; k < ring.length; k++) {
+    const q = ring[k];
+    const a = q.a + st.bhAngle * 0.6;
+    const sx = Math.round(cx + Math.cos(a) * q.rad * X);
+    const sy = Math.round(cy + Math.sin(a) * q.rad * Y);
+    const hot = (k + Math.floor(st.bhAngle * 8)) % 5 === 0;
+    plot(env, sx, sy, 0.55, hot ? '@' : (k % 2 ? '0' : '1'));
   }
 }
 // ---------- общая система для остальных особых фигур ----------
@@ -1403,6 +1574,7 @@ const SHARED = {
     o[3] = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(a * 3 + t), 2) * (0.5 + 0.5 * p.rb);
   },
 };
+Object.assign(SHARED, EXTRA_SHARED);
 function renderShared(st, env) {
   const { cx, cy, scale, dt, speed, dir } = env;
   st.animT += dt * speed * dir;

@@ -237,7 +237,7 @@ function injectUI() {
   screen.id = 'ld';
   screen.innerHTML = `
     <header class="ld-head">
-      <i></i><span class="ld-brand">Geometry Lab</span><span class="ld-tag">785 фигур · 23 режима</span>
+      <i></i><span class="ld-brand">Geometry Lab</span><span class="ld-tag">886 фигур · 23 режима</span>
     </header>
     <main class="ld-stage">
       <canvas id="ld-cv"></canvas>
