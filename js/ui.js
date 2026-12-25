@@ -215,10 +215,9 @@ kbd{
 .sp-search input::placeholder{color:var(--dim)}
 .sp-count{flex:none;font:11px var(--font-mono);color:var(--dim);white-space:nowrap}
 .sp-cats{
-  flex:none;display:flex;gap:6px;overflow-x:auto;padding:10px 12px;
-  border-bottom:1px solid var(--line);scrollbar-width:none;
+  flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;
+  border-bottom:1px solid var(--line);
 }
-.sp-cats::-webkit-scrollbar{display:none}
 .sp-cat{
   flex:none;height:26px;padding:0 10px;border:1px solid var(--line-2);border-radius:2px;
   background:none;color:var(--muted);font:11.5px var(--font-ui);white-space:nowrap;cursor:pointer;
