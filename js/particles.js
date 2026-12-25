@@ -10,6 +10,8 @@ export const PARTICLE_NAMES = [
   'tornado', 'wormhole', 'pulsar', 'snowfall', 'plasma',
   'ember', 'rain', 'meteor_shower', 'fireflies', 'bubbles',
   'starfield', 'smoke', 'confetti', 'quasar', 'eclipse',
+  'waterfall', 'swarm', 'ocean_wave', 'storm', 'dust_ring',
+  'double_helix', 'portal', 'shockwave', 'firework', 'magnetic',
 ];
 export function createParticles(name, rnd = Math.random) {
   const st = { name, rnd, NP: 0, bhAngle: 0, animT: 0, spinY: 0 };
@@ -340,6 +342,109 @@ const SHARED = {
       o[2] = p.uz * 0.04;
       o[3] = Math.pow(Math.max(0, Math.cos(ang - t * 0.6)), 8);
     }
+  },
+  waterfall(p, t, o) {
+    const fl = frac(p.ra + t * (0.25 + 0.2 * p.rc));
+    o[0] = (2 * p.rb - 1) * 0.6 + 0.04 * Math.sin(t * 3 + p.ra * TAU);
+    o[1] = 1 - 2 * fl;
+    o[2] = (2 * p.rc - 1) * 0.25;
+    o[3] = 0.35 + 0.65 * (1 - fl);
+  },
+  swarm(p, t, o) {
+    const cxm = 0.5 * Math.sin(t * 0.7), czm = 0.5 * Math.cos(t * 0.5);
+    const jit = 0.18 + 0.12 * p.ra;
+    o[0] = cxm + jit * p.ux + 0.1 * Math.sin(t * 2 + p.rb * TAU);
+    o[1] = 0.3 * Math.sin(t * 0.9) + jit * p.uy;
+    o[2] = czm + jit * p.uz + 0.1 * Math.cos(t * 2 + p.rc * TAU);
+    o[3] = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 5 + p.ra * TAU));
+  },
+  ocean_wave(p, t, o) {
+    const x = 2 * p.rb - 1, z = 2 * p.rc - 1;
+    const y = 0.22 * Math.sin(3 * x - 2 * t) + 0.14 * Math.sin(4 * z + 1.3 * t)
+      + 0.08 * Math.sin(5 * (x + z) - 3 * t);
+    o[0] = x * 0.95; o[1] = y - 0.45; o[2] = z * 0.95;
+    o[3] = 0.3 + 0.7 * Math.max(0, Math.min(1, y * 2 + 0.5));
+  },
+  storm(p, t, o) {
+    const fl = frac(p.ra + t * (0.9 + 0.5 * p.rb));
+    const flash = Math.pow(Math.max(0, Math.sin(t * 0.9)), 30);
+    o[0] = (2 * p.rb - 1) * 0.95 + 0.35 * (1 - 2 * fl);
+    o[1] = 1 - 2 * fl;
+    o[2] = (2 * p.rc - 1) * 0.95;
+    o[3] = 0.2 + 0.5 * fl + 0.8 * flash;
+  },
+  dust_ring(p, t, o) {
+    if (p.rc < 0.12) {
+      // планета в центре
+      o[0] = p.ux * 0.3; o[1] = p.uy * 0.3; o[2] = p.uz * 0.3;
+      o[3] = 0.5 + 0.5 * p.rb;
+    } else {
+      const rad = 0.55 + 0.4 * p.ra;
+      const ang = p.rb * TAU + t * (0.9 / Math.sqrt(rad));
+      o[0] = Math.cos(ang) * rad;
+      o[1] = (p.rc - 0.5) * 0.06;
+      o[2] = Math.sin(ang) * rad;
+      o[3] = 0.4 + 0.6 * Math.abs(Math.sin(ang * 3 + p.ra * 6));
+    }
+  },
+  double_helix(p, t, o) {
+    const y = (2 * p.ra - 1) * 0.95;
+    const ang0 = 2.6 * Math.PI * y + t;
+    if (p.rc < 0.7) {
+      // две нити
+      const a = ang0 + (p.rb < 0.5 ? 0 : Math.PI);
+      o[0] = Math.cos(a) * 0.45; o[1] = y; o[2] = Math.sin(a) * 0.45;
+      o[3] = 0.55 + 0.45 * Math.sin(a);
+    } else {
+      // перемычка между нитями
+      const pos = 2 * p.rb - 1;
+      o[0] = Math.cos(ang0) * 0.45 * pos; o[1] = y; o[2] = Math.sin(ang0) * 0.45 * pos;
+      o[3] = 0.2;
+    }
+  },
+  portal(p, t, o) {
+    const ang = p.ra * TAU;
+    if (p.rc < 0.4) {
+      // рама портала
+      o[0] = Math.cos(ang) * 0.9; o[1] = Math.sin(ang) * 0.9; o[2] = 0;
+      o[3] = 0.6 + 0.4 * Math.sin(3 * ang - t * 3);
+    } else {
+      // внутри: закрученная воронка
+      const rad = 0.85 * Math.sqrt(p.rb);
+      const a = ang + t * 1.2 * (1.2 - rad) + 2.5 * rad;
+      o[0] = Math.cos(a) * rad; o[1] = Math.sin(a) * rad;
+      o[2] = 0.1 * Math.sin(t + p.rb * TAU);
+      o[3] = 0.15 + 0.6 * (1 - rad);
+    }
+  },
+  shockwave(p, t, o) {
+    const ph = frac(t * 0.4 + Math.floor(p.ra * 3) / 3);
+    const rad = 0.05 + 0.95 * ph;
+    o[0] = p.ux * rad; o[1] = p.uy * rad; o[2] = p.uz * rad;
+    o[3] = 0.1 + 0.9 * Math.pow(1 - ph, 2) * (0.6 + 0.4 * p.rb);
+  },
+  firework(p, t, o) {
+    const g = Math.floor(p.rc * 4);
+    const ph = frac(t * 0.35 + g * 0.25);
+    const bx = (frac(g * 0.618) * 2 - 1) * 0.6;
+    const by = 0.1 + 0.5 * frac(g * 0.382);
+    const r = ph * (0.3 + 0.6 * p.rb);
+    o[0] = bx + p.ux * r;
+    o[1] = by + p.uy * r - 0.6 * ph * ph;
+    o[2] = p.uz * r;
+    o[3] = (1 - ph) * (0.5 + 0.5 * p.ra);
+  },
+  magnetic(p, t, o) {
+    const L = 0.35 + 0.55 * p.ra;
+    const s = frac(p.rb + t * 0.12);
+    const lam = (2 * s - 1) * 1.25;
+    const R = L * Math.cos(lam) * Math.cos(lam);
+    const phi = p.rc * TAU;
+    const xm = R * Math.cos(lam);
+    o[0] = xm * Math.cos(phi);
+    o[1] = R * Math.sin(lam);
+    o[2] = xm * Math.sin(phi);
+    o[3] = 0.2 + 0.8 * Math.abs(Math.sin(lam));
   },
 };
 function renderShared(st, env) {
