@@ -1,22 +1,43 @@
 // js/main.js
 import { WIREFRAME as WIRE_BASE } from './shapes.js';
-import { WIREFRAME_EXTRA } from './shapes2.js';
-import { WIRE_EXTRA } from './shapes-extra.js';
 import { PARTICLE_NAMES, createParticles, renderParticles } from './particles.js';
 
-// ---------- Каркасные фигуры: три источника, без повторных имён ----------
+// Дополнительные файлы грузятся отдельно: если один сломан,
+// остальной интерфейс работает, а причина видна в строке статуса.
+const EXTRA_FILES = ['./shapes2.js', './shapes-extra.js'];
+
+// ---------- Каркасные фигуры ----------
 const WIREFRAME = {};
-const skipped = [];
-for (const src of [WIRE_BASE, WIREFRAME_EXTRA, WIRE_EXTRA]) {
+const loadErrors = [];
+let WIRE_NAMES = [];
+let ALL = [];
+
+function addShapes(src, label) {
   for (const [name, fn] of Object.entries(src)) {
-    if (name in WIREFRAME) skipped.push(name);
-    else WIREFRAME[name] = fn;
+    if (typeof fn !== 'function') continue;
+    if (name in WIREFRAME) {
+      loadErrors.push(`дубликат ${name} (${label})`);
+      continue;
+    }
+    WIREFRAME[name] = fn;
   }
 }
-if (skipped.length) console.error('Повторные имена пропущены:', skipped.join(', '));
 
-const WIRE_NAMES = Object.keys(WIREFRAME);
-const ALL = [...WIRE_NAMES, ...PARTICLE_NAMES];
+addShapes(WIRE_BASE, 'shapes.js');
+
+async function loadExtras() {
+  for (const file of EXTRA_FILES) {
+    try {
+      const mod = await import(file);
+      for (const key of Object.keys(mod)) {
+        if (typeof mod[key] === 'object' && mod[key] !== null) addShapes(mod[key], file);
+      }
+    } catch (err) {
+      loadErrors.push(`${file}: ${err.message}`);
+      console.error('Не загрузился файл', file, err);
+    }
+  }
+}
 
 // ---------- Настройки (как в cube.ps1) ----------
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
@@ -59,7 +80,7 @@ function buildSelect() {
   $select.replaceChildren(g1, g2);
 }
 
-// ---------- Рёбра: поддерживаем и плоский [a,b,a,b], и вложенный [[a,b],...] ----------
+// ---------- Рёбра: плоский [a,b,a,b] или вложенный [[a,b],...] ----------
 function flatEdges(e) {
   return e.length && Array.isArray(e[0]) ? e.flat() : e.slice();
 }
@@ -111,6 +132,7 @@ function loadShape(name) {
 }
 
 function shiftShape(step) {
+  if (!ALL.length) return;
   const i = ALL.indexOf(curName);
   loadShape(ALL[(i + step + ALL.length) % ALL.length]);
 }
@@ -237,7 +259,6 @@ function render(dt) {
   grid.fill(' ');
   zbuf.fill(-Infinity);
 
-  // Масштаб пересчитывается каждый кадр, поэтому z/x работают сразу
   const scale = Math.min(W / 4.9, H / 2.45) * SETTINGS.zoom;
   const cx = W / 2, cy = H / 2;
   let info;
@@ -264,9 +285,10 @@ function render(dt) {
   $screen.textContent = rows.join('\n');
 
   if (SETTINGS.showStatus) {
+    const loadInfo = loadErrors.length ? 'LOAD ERROR: ' + loadErrors.join('; ') + ' | ' : '';
     $status.textContent = lastError
-      ? 'ERROR: ' + lastError
-      : `Shape: ${curName} | ${info} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
+      ? loadInfo + 'ERROR: ' + lastError
+      : loadInfo + `Shape: ${curName} | ${info} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
   }
 }
 
@@ -276,13 +298,26 @@ function frame(now) {
   if (now - last < 1000 / SETTINGS.fps) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  render(dt);
+  try {
+    render(dt);
+  } catch (err) {
+    lastError = 'render: ' + err.message;
+    console.error(err);
+  }
 }
 
 // ---------- Старт ----------
-buildSelect();
-layout();
-const hashMatch = location.hash.match(/shape=([^&]+)/);
-loadShape(hashMatch ? decodeURIComponent(hashMatch[1]) : SETTINGS.shape);
-window.addEventListener('resize', () => layout());
-requestAnimationFrame(frame);
+async function boot() {
+  $status.textContent = 'Загрузка фигур...';
+  await loadExtras();
+  WIRE_NAMES = Object.keys(WIREFRAME);
+  ALL = [...WIRE_NAMES, ...PARTICLE_NAMES];
+  buildSelect();
+  layout();
+  const hashMatch = location.hash.match(/shape=([^&]+)/);
+  loadShape(hashMatch ? decodeURIComponent(hashMatch[1]) : SETTINGS.shape);
+  window.addEventListener('resize', layout);
+  requestAnimationFrame(frame);
+}
+
+boot();
