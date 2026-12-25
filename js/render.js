@@ -1,71 +1,73 @@
-// js/render.js
-// Режимы отрисовки, палитры и эффекты. Геометрия фигур сюда не входит.
+// render.js — режимы отрисовки, палитры и эффекты. Геометрию не трогает.
+
+export const DEFAULT_MODE = 'glow';
+
+const TAU = Math.PI * 2;
+const FLOOR_Y = -1.25, LIGHT_X = 0.35, LIGHT_Z = 0.2, RING = 72;
+const DOT_CHARS = ['.', '.', ':', 'o', 'o', 'O', '@'];
+const DENS_CHARS = [' ', '.', ':', '+', '*', '#', '@'];
+const RAMP = ['.', ':', '-', '=', '+', '*', '#', '@'];
+const NOISE = '.:;+*#%$@';
+const MATRIX = '0123456789ABCDEF';
+const ESC = { '<': '&lt;', '>': '&gt;', '&': '&amp;' };
 
 export const MODES = [
-  { id: 'wire', label: 'Каркас', hint: 'Линии шахматкой 0/1 с z-буфером' },
-  { id: 'shade', label: 'Глубина', hint: 'Символы по направлению линии, цвет по глубине' },
-  { id: 'shadow', label: 'Тень', hint: 'Тень на полу от источника света' },
-  { id: 'dots', label: 'Вершины', hint: 'Только вершины, символ и цвет по глубине' },
-  { id: 'glow', label: 'Свечение', hint: 'Каркас с ореолом вокруг линий' },
-  { id: 'density', label: 'Плотность', hint: 'Ярче там, где проходит больше линий' },
-  { id: 'pulse', label: 'Пульс', hint: 'Волна яркости бежит по глубине' },
-  { id: 'fog', label: 'Туман', hint: 'Дальние части растворяются' },
-  { id: 'bold', label: 'Жирный', hint: 'Линии толщиной в две клетки' },
-  { id: 'dashed', label: 'Пунктир', hint: 'Прерывистые линии' },
+  { id: 'wire', label: 'Каркас', hint: 'Каркас: ближе — ярче' },
+  { id: 'shade', label: 'Глубина', hint: 'Линии символами по направлению' },
+  { id: 'shadow', label: 'Тень', hint: 'Тень на полу под фигурой' },
+  { id: 'dots', label: 'Вершины', hint: 'Только вершины' },
+  { id: 'glow', label: 'Свечение', hint: 'Каркас с мягким свечением (по умолчанию)' },
+  { id: 'density', label: 'Плотность', hint: 'Где линий больше, там плотнее символ' },
+  { id: 'pulse', label: 'Пульс', hint: 'Бегущая волна яркости по глубине' },
+  { id: 'fog', label: 'Туман', hint: 'Дальние части тусклее' },
+  { id: 'bold', label: 'Жирный', hint: 'Жирные линии' },
+  { id: 'dashed', label: 'Пунктир', hint: 'Штриховые линии' },
   { id: 'rainbow', label: 'Радуга', hint: 'Цвет по номеру ребра' },
-  { id: 'xray', label: 'Рентген', hint: 'Видимые линии ярко, скрытые тускло' },
-  { id: 'echo', label: 'Эхо', hint: 'Каркас оставляет затухающий след' },
-  { id: 'noise', label: 'Шум', hint: 'Символы мерцают' },
+  { id: 'xray', label: 'Рентген', hint: 'Скрытые рёбра — тускло' },
+  { id: 'echo', label: 'Эхо', hint: 'Шлейф за движением' },
+  { id: 'noise', label: 'Шум', hint: 'Линии из случайных символов' },
+  { id: 'grid', label: 'Миллиметровка', hint: 'Фон-сетка под каркасом' },
+  { id: 'matrix', label: 'Код', hint: 'Бегущий код вместо линий' },
+  { id: 'mirror', label: 'Отражение', hint: 'Отражение в полу' },
+  { id: 'sketch', label: 'Эскиз', hint: 'Линии как от руки' },
+  { id: 'sparks', label: 'Искры', hint: 'Искры на каркасе' },
+  { id: 'height', label: 'Высота', hint: 'Цвет по высоте на экране' },
+  { id: 'hologram', label: 'Голограмма', hint: 'Строчная голограмма' },
+  { id: 'wave', label: 'Волна', hint: 'Волна яркости по экрану' },
 ];
 
-const DEPTH = -1;                 // служебное значение: уровень берётся из глубины
-const FLOOR_Y = -1.25;
-const LIGHT_X = 0.35;
-const LIGHT_Z = 0.2;
-const RING = Array.from({ length: 72 }, (_, k) => {
-  const t = (Math.PI * 2 * k) / 72;
-  return [1.6 * Math.cos(t), FLOOR_Y, 1.6 * Math.sin(t)];
-});
-
-const DOT_CHARS = ['.', '.', ':', 'o', 'o', 'O', '@'];            // индекс = уровень - 2
-const DENS_CHARS = [' ', '.', ':', '+', '*', '#', '@'];           // индекс = число линий
-const PULSE_CHARS = [' ', ' ', '.', ':', '-', '=', '+', '*', '@']; // индекс = уровень 0..8
-const FOG_CHARS = [' ', ' ', '.', ':', '-', '=', '+', '*', '@'];
-const NOISE = ['0', '1', '/', '\\', '|', '-', '+', '*'];
-
-// Уровни 1..8 — серые, 9..16 — цветовые
-const PAL_DARK = ['#3a3a3a', '#555', '#6b6b6b', '#8a8a8a', '#aaa', '#c4c4c4', '#e0e0e0', '#fff'];
-const PAL_LIGHT = ['#bdbdbd', '#b0b0b0', '#a0a0a0', '#888', '#6e6e6e', '#555', '#333', '#000'];
-const HUE_DARK = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac'];
-const HUE_LIGHT = ['#e03131', '#e8590c', '#f08c00', '#2f9e44', '#0ca678', '#1971c2', '#7048e8', '#d6336c'];
+const PAL_DARK = ['#3a3a3a', '#555555', '#6e6e6e', '#8a8a8a', '#a6a6a6', '#c4c4c4', '#e2e2e2', '#ffffff'];
+const PAL_LIGHT = ['#c8c8c8', '#b0b0b0', '#979797', '#7d7d7d', '#5f5f5f', '#444444', '#2a2a2a', '#000000'];
+const HUE_DARK = ['#3fd0ff', '#5cf2a4', '#ffd84d', '#ff8a5c', '#ff5ad6', '#9b9cff', '#8dff8d', '#ffffff'];
+const HUE_LIGHT = ['#0a7ea8', '#0b8a55', '#a67c00', '#c2410c', '#b0168a', '#4a4fd6', '#15803d', '#000000'];
 
 export function installStyles() {
-  const rules = [
-    '#screen { color: #cccccc; }',
-    'html.light #screen { color: #111; }',
-    ...PAL_DARK.map((c, i) => `#screen .c${i + 1} { color: ${c}; }`),
-    ...HUE_DARK.map((c, i) => `#screen .c${i + 9} { color: ${c}; }`),
-    ...PAL_LIGHT.map((c, i) => `html.light #screen .c${i + 1} { color: ${c}; }`),
-    ...HUE_LIGHT.map((c, i) => `html.light #screen .c${i + 9} { color: ${c}; }`),
-  ];
-  const st = document.createElement('style');
-  st.textContent = rules.join('\n');
-  document.head.append(st);
+  if (document.getElementById('render-style')) return;
+  const rules = [];
+  PAL_DARK.forEach((c, i) => {
+    rules.push(`#screen .c${i + 1}{color:${c}}`, `html.light #screen .c${i + 1}{color:${PAL_LIGHT[i]}}`);
+  });
+  HUE_DARK.forEach((c, i) => {
+    rules.push(`#screen .c${i + 9}{color:${c}}`, `html.light #screen .c${i + 9}{color:${HUE_LIGHT[i]}}`);
+  });
+  const s = document.createElement('style');
+  s.id = 'render-style';
+  s.textContent = rules.join('\n');
+  document.head.appendChild(s);
 }
 
-// ---------- Холст ----------
 export function createCanvas(W, H) {
+  const n = W * H;
   return {
     W, H,
-    ch: new Array(W * H).fill(' '),
-    lv: new Uint8Array(W * H),
-    z: new Float64Array(W * H),
-    hits: new Uint16Array(W * H),
-    trail: new Float32Array(W * H),
+    ch: new Array(n).fill(' '),
+    lv: new Uint8Array(n),
+    z: new Float64Array(n).fill(-Infinity),
+    hits: new Uint8Array(n),
+    trail: new Float32Array(n),
   };
 }
 
-// trail не очищается: след переживает кадры
 export function clearCanvas(cv) {
   cv.ch.fill(' ');
   cv.lv.fill(0);
@@ -73,353 +75,273 @@ export function clearCanvas(cv) {
   cv.hits.fill(0);
 }
 
-// ---------- Вспомогательное ----------
-function checker(x, y) {
-  return ((((x * 7 + y * 13) % 5) + 5) % 5) < 3 ? '0' : '1';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lvFromZ = zb => 2 + Math.round(clamp((zb + 5.5) / 2, 0, 1) * 6);
+
+// Ближе к камере = больший z-буфер. Возвращает [sx, sy, zb].
+function project(V, v) {
+  const ca = Math.cos(v.ax), sa = Math.sin(v.ax);
+  const cb = Math.cos(v.ay), sb = Math.sin(v.ay);
+  const cg = Math.cos(v.az), sg = Math.sin(v.az);
+  return V.map(([x, y, z]) => {
+    const x1 = x * cg - y * sg, y1 = x * sg + y * cg;
+    const y2 = y1 * ca - z * sa, z2 = y1 * sa + z * ca;
+    const x3 = x1 * cb + z2 * sb, z3 = -x1 * sb + z2 * cb;
+    const d = Math.max(0.2, z3 + 4.5);
+    return [v.cx + x3 * v.scale * 4 / d, v.cy - y2 * v.scale * 2 / d, -d];
+  });
 }
 
-function lineChar(dx, dy) {
-  const ax = Math.abs(dx), ay = Math.abs(dy);
-  if (ax === 0 && ay === 0) return '*';
-  if (ay * 2 < ax) return '-';
-  if (ax * 2 < ay) return '|';
-  return dx * dy > 0 ? '\\' : '/';
+function walk(ax, ay, az, bx, by, bz, fn) {
+  let x = Math.round(ax), y = Math.round(ay);
+  const x1 = Math.round(bx), y1 = Math.round(by);
+  const dx = Math.abs(x1 - x), dy = -Math.abs(y1 - y);
+  const sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1;
+  const steps = Math.max(dx, -dy);
+  let err = dx + dy, n = 0;
+  for (;;) {
+    fn(x, y, steps ? az + (bz - az) * n / steps : az, n);
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
+    if (++n > 5000) break;
+  }
 }
 
-// z = -d: около 3.5 — близко, около 5.5 — далеко. Результат 2..8
-function depthLevel(z) {
-  const n = Math.min(1, Math.max(0, (5.5 + z) / 2));
-  return 2 + Math.min(6, Math.floor(n * 7));
-}
-
-function plot(cv, x, y, z, c, lvl, zTest) {
+function put(cv, x, y, z, c, l, test) {
   if (x < 0 || y < 0 || x >= cv.W || y >= cv.H) return;
   const i = y * cv.W + x;
-  if (zTest) {
+  if (test) {
     if (z < cv.z[i]) return;
     cv.z[i] = z;
   }
   cv.ch[i] = c;
-  cv.lv[i] = lvl === DEPTH ? depthLevel(z) : lvl;
+  cv.lv[i] = l;
 }
 
-// Запись без z-буфера
-function put(cv, x, y, c, lvl) {
-  if (x < 0 || y < 0 || x >= cv.W || y >= cv.H) return;
-  const i = y * cv.W + x;
-  cv.ch[i] = c;
-  cv.lv[i] = lvl;
-}
-
-// Обход отрезка по клеткам. fn(x, y, z) вызывается для каждой клетки
-function walk(a, b, fn) {
-  if (!Number.isFinite(a[0] + a[1] + b[0] + b[1])) return;
-  let x0 = Math.round(a[0]), y0 = Math.round(a[1]);
-  const x1 = Math.round(b[0]), y1 = Math.round(b[1]);
-  const z0 = a[2], z1 = b[2];
-  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  const steps = Math.max(dx, -dy, 1);
-  let err = dx + dy;
-  for (let i = 0; ; i++) {
-    const t = i / steps;
-    fn(x0, y0, z0 + (z1 - z0) * t);
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
+// pix(x, y, z, n, ei) -> null | [dx, dy, char, level]
+function strokeEdges(cv, P, E, test, pix) {
+  for (let ei = 0; ei < E.length; ei++) {
+    const a = P[E[ei][0]], b = P[E[ei][1]];
+    if (!a || !b) continue;
+    walk(a[0], a[1], a[2], b[0], b[1], b[2], (x, y, z, n) => {
+      const r = pix(x, y, z, n, ei);
+      if (r) put(cv, x + (r[0] | 0), y + (r[1] | 0), z, r[2], r[3], test);
+    });
   }
 }
 
-// Проекция: тот же поворот и перспектива, что раньше
-function project(verts, v) {
-  const ca = Math.cos(v.ax), sa = Math.sin(v.ax);
-  const cb = Math.cos(v.ay), sb = Math.sin(v.ay);
-  const out = new Array(verts.length);
-  for (let i = 0; i < verts.length; i++) {
-    const [x, y, z] = verts[i];
-    const y1 = y * ca - z * sa;
-    const z1 = y * sa + z * ca;
-    const x2 = x * cb + z1 * sb;
-    const z2 = -x * sb + z1 * cb;
-    let d = z2 + 4.5;
-    if (d < 0.2) d = 0.2;
-    const inv = 1 / d;
-    out[i] = [v.cx + x2 * v.scale * inv * 4, v.cy + y1 * v.scale * inv * 2, -d];
-  }
-  return out;
-}
-
-function forEachEdge(E, P, fn) {
-  for (let k = 0; k < E.length; k += 2) {
-    const a = P[E[k]], b = P[E[k + 1]];
-    if (a && b) fn(a, b);
-  }
-}
-
-// Тень: каждая точка проецируется на пол от источника света
-function shadowVerts(verts) {
-  return verts.map(([x, y, z]) => {
-    const h = y - FLOOR_Y;
-    return [x + LIGHT_X * h, FLOOR_Y, z + LIGHT_Z * h];
-  });
-}
-
-// ---------- Режимы ----------
-
-// Каркас: шахматка 0/1 и z-буфер
-export function drawWire(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => plot(cv, x, y, z, checker(x, y), 0, v.depthCull)));
-}
-
-// Глубина: символы по направлению линии, цвет по глубине
-export function drawShade(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) => {
-    const c = lineChar(Math.round(b[0]) - Math.round(a[0]), Math.round(b[1]) - Math.round(a[1]));
-    walk(a, b, (x, y, z) => plot(cv, x, y, z, c, DEPTH, true));
-  });
-}
-
-// Тень: пол и тень точками
-function drawShadow(cv, model, v) {
-  const F = project(RING, v);
-  for (let k = 0; k < RING.length; k++) {
-    walk(F[k], F[(k + 1) % RING.length], (x, y) => plot(cv, x, y, -9, '.', 1, false));
-  }
-  const S = project(shadowVerts(model.verts), v);
-  forEachEdge(model.edges, S, (a, b) =>
-    walk(a, b, (x, y) => plot(cv, x, y, -9, '.', 1, false)));
-}
-
-// Тень плюс обычный каркас поверх
-export function drawShadowWire(cv, model, v) {
-  drawShadow(cv, model, v);
-  drawWire(cv, model, v);
-}
-
-// Вершины: символ и цвет по глубине
-export function drawDots(cv, model, v) {
-  const P = project(model.verts, v);
-  for (const p of P) {
-    if (!p) continue;
-    const lvl = depthLevel(p[2]);
-    plot(cv, Math.round(p[0]), Math.round(p[1]), p[2], DOT_CHARS[lvl - 2], lvl, true);
-  }
-}
-
-// Свечение: каркас плюс слабый ореол вокруг линий
-export function drawGlow(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => plot(cv, x, y, z, checker(x, y), DEPTH, v.depthCull)));
-  const src = cv.ch.slice();
-  for (let y = 0; y < cv.H; y++)
-    for (let x = 0; x < cv.W; x++) {
-      if (src[y * cv.W + x] === ' ') continue;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= cv.W || ny >= cv.H) continue;
-        const j = ny * cv.W + nx;
-        if (src[j] === ' ' && cv.ch[j] === ' ') { cv.ch[j] = '.'; cv.lv[j] = 1; }
-      }
-    }
-}
-
-// Плотность: сколько линий проходит через клетку
-export function drawDensity(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y) => {
+// fn(i, x, y, z, ei, n)
+function forEachCell(cv, P, E, fn) {
+  for (let ei = 0; ei < E.length; ei++) {
+    const a = P[E[ei][0]], b = P[E[ei][1]];
+    if (!a || !b) continue;
+    walk(a[0], a[1], a[2], b[0], b[1], b[2], (x, y, z, n) => {
       if (x < 0 || y < 0 || x >= cv.W || y >= cv.H) return;
-      const i = y * cv.W + x;
-      if (cv.hits[i] < 65535) cv.hits[i]++;
-    }));
+      fn(y * cv.W + x, x, y, z, ei, n);
+    });
+  }
+}
+
+function lineChar(dx, dy) {
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  if (ady * 2.2 < adx) return '-';
+  if (adx * 2.2 < ady) return '|';
+  return dx * dy < 0 ? '/' : '\\';
+}
+
+function edgeChar(P, E, ei) {
+  const a = P[E[ei][0]], b = P[E[ei][1]];
+  return lineChar(b[0] - a[0], b[1] - a[1]);
+}
+
+function drawWire(cv, P, E, v) {
+  strokeEdges(cv, P, E, v.depthCull, (x, y, z) => [0, 0, (x + y) & 1 ? '1' : '0', lvFromZ(z)]);
+}
+
+function halo(cv) {
+  const { W, H, lv, ch } = cv;
+  const add = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (lv[i]) continue;
+    if ((x > 0 && lv[i - 1]) || (x < W - 1 && lv[i + 1]) || (y > 0 && lv[i - W]) || (y < H - 1 && lv[i + W])) add.push(i);
+  }
+  for (const i of add) { ch[i] = '.'; lv[i] = 1; }
+}
+
+const RING_E = Array.from({ length: RING }, (_, i) => [i, (i + 1) % RING]);
+
+function drawShadow(cv, P, E, v, m) {
+  const ring = [];
+  for (let i = 0; i < RING; i++) {
+    const a = i / RING * TAU;
+    ring.push([1.6 * Math.cos(a), FLOOR_Y, 1.6 * Math.sin(a)]);
+  }
+  strokeEdges(cv, project(ring, v), RING_E, false, () => [0, 0, '.', 1]);
+  const sh = m.V.map(([x, y, z]) => [x - LIGHT_X * (y - FLOOR_Y), FLOOR_Y, z - LIGHT_Z * (y - FLOOR_Y)]);
+  strokeEdges(cv, project(sh, v), E, false, () => [0, 0, ':', 2]);
+  drawWire(cv, P, E, v);
+}
+
+function drawDensity(cv, P, E) {
+  forEachCell(cv, P, E, (i, x, y, z) => {
+    cv.hits[i]++;
+    if (z > cv.z[i]) cv.z[i] = z;
+  });
   for (let i = 0; i < cv.hits.length; i++) {
-    const n = cv.hits[i];
-    if (!n) continue;
-    cv.ch[i] = DENS_CHARS[Math.min(n, 6)];
-    cv.lv[i] = Math.min(8, 1 + n);
+    const h = cv.hits[i];
+    if (!h) continue;
+    cv.ch[i] = DENS_CHARS[Math.min(6, h)];
+    cv.lv[i] = lvFromZ(cv.z[i]);
   }
 }
 
-// Пульс: яркость зависит от глубины и времени, волна бежит вглубь
-export function drawPulse(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => {
-      const wave = Math.round(2.5 * Math.sin(v.time * 3 - z * 2.5));
-      const lvl = Math.max(2, Math.min(8, depthLevel(z) + wave));
-      plot(cv, x, y, z, PULSE_CHARS[lvl], lvl, v.depthCull);
-    }));
-}
-
-// Туман: дальние линии растворяются в точках
-export function drawFog(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => {
-      const lvl = depthLevel(z);
-      plot(cv, x, y, z, FOG_CHARS[lvl], lvl, v.depthCull);
-    }));
-}
-
-// Жирный: каждая клетка линии дублируется справа
-export function drawBold(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => {
-      plot(cv, x, y, z, '#', DEPTH, v.depthCull);
-      plot(cv, x + 1, y, z, '#', DEPTH, v.depthCull);
-    }));
-}
-
-// Пунктир: блоки по две клетки через две пустые
-export function drawDashed(cv, model, v) {
-  const P = project(model.verts, v);
-  for (let k = 0; k < model.edges.length; k += 2) {
-    const a = P[model.edges[k]], b = P[model.edges[k + 1]];
-    if (!a || !b) continue;
-    const c = lineChar(Math.round(b[0]) - Math.round(a[0]), Math.round(b[1]) - Math.round(a[1]));
-    walk(a, b, (x, y, z) => {
-      if (Math.floor((x + y) / 2) % 2 !== 0) return;
-      plot(cv, x, y, z, c, DEPTH, v.depthCull);
-    });
-  }
-}
-
-// Радуга: цвет зависит от номера ребра
-export function drawRainbow(cv, model, v) {
-  const P = project(model.verts, v);
-  const E = model.edges;
-  for (let k = 0; k < E.length; k += 2) {
-    const a = P[E[k]], b = P[E[k + 1]];
-    if (!a || !b) continue;
-    const lvl = 9 + ((k >> 1) % 8);
-    const c = lineChar(Math.round(b[0]) - Math.round(a[0]), Math.round(b[1]) - Math.round(a[1]));
-    walk(a, b, (x, y, z) => plot(cv, x, y, z, c, lvl, v.depthCull));
-  }
-}
-
-// Рентген: видимые линии ярко, скрытые тускло
-export function drawXray(cv, model, v) {
-  const P = project(model.verts, v);
-  // 1. Ближайшая глубина в каждой клетке
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => {
-      if (x < 0 || y < 0 || x >= cv.W || y >= cv.H) return;
-      const i = y * cv.W + x;
-      if (z > cv.z[i]) cv.z[i] = z;
-    }));
-  // 2. Скрытые линии тускло
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) => {
-      if (x < 0 || y < 0 || x >= cv.W || y >= cv.H) return;
-      if (z < cv.z[y * cv.W + x] - 1e-9) put(cv, x, y, '.', 1);
-    }));
-  // 3. Видимые линии поверх
-  forEachEdge(model.edges, P, (a, b) => {
-    const c = lineChar(Math.round(b[0]) - Math.round(a[0]), Math.round(b[1]) - Math.round(a[1]));
-    walk(a, b, (x, y, z) => {
-      if (x < 0 || y < 0 || x >= cv.W || y >= cv.H) return;
-      if (z >= cv.z[y * cv.W + x] - 1e-9) put(cv, x, y, c, depthLevel(z));
-    });
+function drawXray(cv, P, E) {
+  forEachCell(cv, P, E, (i, x, y, z) => {
+    if (z > cv.z[i]) cv.z[i] = z;
+  });
+  forEachCell(cv, P, E, (i, x, y, z, ei) => {
+    if (z >= cv.z[i] - 0.02) {
+      cv.ch[i] = edgeChar(P, E, ei);
+      cv.lv[i] = lvFromZ(z);
+    } else if (!cv.lv[i]) {
+      cv.ch[i] = '.';
+      cv.lv[i] = 1;
+    }
   });
 }
 
-// Шум: символы случайно мерцают каждый кадр
-export function drawNoise(cv, model, v) {
-  const P = project(model.verts, v);
-  forEachEdge(model.edges, P, (a, b) =>
-    walk(a, b, (x, y, z) =>
-      plot(cv, x, y, z, NOISE[(Math.random() * NOISE.length) | 0], DEPTH, v.depthCull)));
+function drawGrid(cv) {
+  for (let y = 0; y < cv.H; y++) for (let x = 0; x < cv.W; x++) {
+    const gx = x % 8 === 0, gy = y % 4 === 0;
+    if (!gx && !gy) continue;
+    const i = y * cv.W + x;
+    cv.ch[i] = gx && gy ? '+' : gx ? '|' : '-';
+    cv.lv[i] = 1;
+  }
 }
 
-// Эхо: каркас и затухающий след от него
-export function drawEcho(cv, model, v) {
-  drawWire(cv, model, v);
-  applyTrail(cv);
-}
+const wrap = fn => (cv, m, v) => fn(cv, project(m.V, v), m.E, v, m);
 
-// Таблица режимов: id из MODES -> функция отрисовки
 export const DRAWERS = {
-  wire: drawWire,
-  shade: drawShade,
-  shadow: drawShadowWire,
-  dots: drawDots,
-  glow: drawGlow,
-  density: drawDensity,
-  pulse: drawPulse,
-  fog: drawFog,
-  bold: drawBold,
-  dashed: drawDashed,
-  rainbow: drawRainbow,
-  xray: drawXray,
-  echo: drawEcho,
-  noise: drawNoise,
+  wire: wrap((cv, P, E, v) => drawWire(cv, P, E, v)),
+  shade: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull,
+    (x, y, z, n, ei) => [0, 0, edgeChar(P, E, ei), lvFromZ(z)])),
+  shadow: wrap((cv, P, E, v, m) => drawShadow(cv, P, E, v, m)),
+  dots: wrap((cv, P, E, v) => {
+    for (const p of P) {
+      const l = lvFromZ(p[2]);
+      put(cv, Math.round(p[0]), Math.round(p[1]), p[2], DOT_CHARS[l - 2], l, v.depthCull);
+    }
+  }),
+  glow: wrap((cv, P, E, v) => { drawWire(cv, P, E, v); halo(cv); }),
+  density: wrap((cv, P, E) => drawDensity(cv, P, E)),
+  pulse: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull, (x, y, z) => {
+    const l = clamp(lvFromZ(z) + Math.round(2.5 * Math.sin(v.time * 3 - z * 2.5)), 2, 8);
+    return [0, 0, RAMP[l - 1], l];
+  })),
+  fog: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull, (x, y, z) => {
+    const l = lvFromZ(z);
+    return [0, 0, RAMP[l - 1], l];
+  })),
+  bold: wrap((cv, P, E, v) => {
+    strokeEdges(cv, P, E, v.depthCull, (x, y, z) => [0, 0, '#', lvFromZ(z)]);
+    strokeEdges(cv, P, E, v.depthCull, (x, y, z) => [1, 0, '#', lvFromZ(z)]);
+  }),
+  dashed: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull,
+    (x, y, z, n, ei) => (n % 4 < 2 ? [0, 0, edgeChar(P, E, ei), lvFromZ(z)] : null))),
+  rainbow: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull,
+    (x, y, z, n, ei) => [0, 0, '*', 9 + (ei % 8)])),
+  xray: wrap((cv, P, E) => drawXray(cv, P, E)),
+  echo: wrap((cv, P, E, v) => { drawWire(cv, P, E, v); applyTrail(cv); }),
+  noise: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull,
+    (x, y, z) => [0, 0, NOISE[(Math.random() * NOISE.length) | 0], lvFromZ(z)])),
+  grid: wrap((cv, P, E, v) => { drawGrid(cv); drawWire(cv, P, E, v); }),
+  matrix: wrap((cv, P, E, v) => {
+    const tick = Math.floor(v.time * 8);
+    strokeEdges(cv, P, E, v.depthCull, (x, y, z) =>
+      [0, 0, MATRIX[(((x * 7 + y * 13 + tick) % 16) + 16) % 16], lvFromZ(z)]);
+  }),
+  mirror: wrap((cv, P, E, v) => {
+    const fy = v.cy - FLOOR_Y * v.scale * 2 / 4.5;
+    strokeEdges(cv, P.map(p => [p[0], 2 * fy - p[1], p[2]]), E, false, () => [0, 0, ':', 2]);
+    drawWire(cv, P, E, v);
+  }),
+  sketch: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull, (x, y, z, n, ei) => {
+    const dx = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    const dy = Math.random() < 0.2 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    return [dx, dy, edgeChar(P, E, ei), lvFromZ(z)];
+  })),
+  sparks: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull, (x, y, z, n, ei) =>
+    Math.random() < 0.06
+      ? [0, 0, '*', 9 + ((Math.random() * 8) | 0)]
+      : [0, 0, edgeChar(P, E, ei), lvFromZ(z)])),
+  height: wrap((cv, P, E, v) => {
+    let lo = Infinity, hi = -Infinity;
+    for (const p of P) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+    const span = Math.max(1, hi - lo);
+    strokeEdges(cv, P, E, v.depthCull, (x, y) => {
+      const t = (y - lo) / span;
+      return [0, 0, '#', 9 + Math.min(7, Math.floor(t * 8))];
+    });
+  }),
+  hologram: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull, (x, y, z, n, ei) => {
+    if ((y + Math.floor(v.time * 10)) % 7 === 0) return null;
+    return [0, 0, y & 1 ? '-' : edgeChar(P, E, ei), y & 1 ? 10 : 9];
+  })),
+  wave: wrap((cv, P, E, v) => strokeEdges(cv, P, E, v.depthCull, (x, y) => {
+    const s = Math.sin(x * 0.22 + y * 0.12 - v.time * 3.2);
+    const k = clamp(Math.round((s + 1) * 3.5), 0, 7);
+    return [0, 0, RAMP[k], k + 1];
+  })),
 };
 
-// ---------- Эффекты для частиц ----------
-
-// Цвет по относительной глубине: ближние частицы ярче
-export function shadeParticles(cv) {
-  let mn = Infinity, mx = -Infinity;
-  for (let i = 0; i < cv.ch.length; i++) {
-    if (cv.ch[i] === ' ' || cv.z[i] === -Infinity) continue;
-    if (cv.z[i] < mn) mn = cv.z[i];
-    if (cv.z[i] > mx) mx = cv.z[i];
+export function applyTrail(cv) {
+  const { ch, lv, trail } = cv;
+  for (let i = 0; i < lv.length; i++) {
+    if (lv[i]) { trail[i] = 1; continue; }
+    trail[i] *= 0.86;
+    if (trail[i] > 0.12) {
+      ch[i] = trail[i] > 0.5 ? ':' : '.';
+      lv[i] = trail[i] > 0.5 ? 2 : 1;
+    }
   }
-  const span = mx - mn;
+}
+
+// Частицы пишут только символы и z. Уровни считаем относительно видимого диапазона.
+export function shadeParticles(cv) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < cv.ch.length; i++) {
+    if (cv.ch[i] === ' ' || !Number.isFinite(cv.z[i])) continue;
+    if (cv.z[i] < lo) lo = cv.z[i];
+    if (cv.z[i] > hi) hi = cv.z[i];
+  }
+  const span = Math.max(1e-9, hi - lo);
   for (let i = 0; i < cv.ch.length; i++) {
     if (cv.ch[i] === ' ') continue;
     const z = cv.z[i];
-    cv.lv[i] = z !== -Infinity && span > 1e-9
-      ? 2 + Math.round((z - mn) / span * 6)
-      : 5;
+    cv.lv[i] = Number.isFinite(z) ? 2 + Math.round((z - lo) / span * 6) : 5;
   }
-}
-
-// След: клетка, где была линия или частица, гаснет за несколько кадров
-export function applyTrail(cv) {
-  const tr = cv.trail;
-  for (let i = 0; i < cv.ch.length; i++) {
-    if (cv.ch[i] !== ' ') { tr[i] = 1; continue; }
-    const t = tr[i];
-    if (t > 0.12) {
-      cv.ch[i] = '.';
-      cv.lv[i] = t > 0.5 ? 2 : 1;
-      tr[i] = t * 0.82;
-    } else {
-      tr[i] = 0;
-    }
-  }
-}
-
-// ---------- Вывод ----------
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
-
-function flush(text, lv) {
-  if (!text) return '';
-  const t = text.replace(/[&<>]/g, (m) => ESC[m]);
-  return lv ? `<span class="c${lv}">${t}</span>` : t;
 }
 
 export function toHTML(cv) {
-  const rows = [];
+  let out = '';
   for (let y = 0; y < cv.H; y++) {
-    let html = '', run = '', runLv = cv.lv[y * cv.W];
+    let cur = 0;
     for (let x = 0; x < cv.W; x++) {
-      const i = y * cv.W + x;
-      if (cv.lv[i] !== runLv) {
-        html += flush(run, runLv);
-        run = '';
-        runLv = cv.lv[i];
+      const i = y * cv.W + x, l = cv.lv[i];
+      if (l !== cur) {
+        if (cur) out += '</span>';
+        if (l) out += `<span class="c${l}">`;
+        cur = l;
       }
-      run += cv.ch[i];
+      const c = cv.ch[i];
+      out += ESC[c] || c;
     }
-    rows.push(html + flush(run, runLv));
+    if (cur) out += '</span>';
+    out += '\n';
   }
-  return rows.join('\n');
+  return out;
 }
