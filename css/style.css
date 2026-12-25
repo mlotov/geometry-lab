@@ -1,56 +1,57 @@
 html, body {
-  margin: 0;
   height: 100%;
-  background: #000;
+  margin: 0;
   overflow: hidden;
+  background: #000;
 }
 
-.term {
-  margin: 0;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 14px;
-  line-height: 1.1;
-  white-space: pre;
-  color: #cccccc;
+html.light, html.light body {
+  background: #fff;
 }
 
 #screen {
-  position: fixed;
-  left: 0;
-  top: 0;
-  overflow: hidden;
-}
-
-.probe {
   position: absolute;
   left: 0;
   top: 0;
+  margin: 0;
+  font-family: Consolas, 'Courier New', monospace;
+  line-height: 1;
+  white-space: pre;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  color: #e2e2e2;
+}
+
+#screen:active {
+  cursor: grabbing;
+}
+
+html.light #screen {
+  color: #222;
+}
+
+#probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
   visibility: hidden;
+  font-family: Consolas, 'Courier New', monospace;
+  line-height: 1;
+  white-space: pre;
 }
 
 #status {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  margin: 0;
-  overflow: hidden;
-  color: #9a9a9a;
-  background: #000;
+  left: 8px;
+  bottom: 4px;
+  font: 12px Consolas, 'Courier New', monospace;
+  color: #888;
+  pointer-events: none;
+  white-space: pre;
 }
 
-#shapeSelect {
-  position: fixed;
-  top: 4px;
-  right: 4px;
-  background: #111;
-  color: #ccc;
-  border: 1px solid #444;
-  font-family: inherit;
-  font-size: 13px;
-  opacity: 0.5;
-}
-
-#shapeSelect:hover, #shapeSelect:focus {
-  opacity: 1;
+html.light #status {
+  color: #555;
 }
