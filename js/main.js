@@ -1,10 +1,13 @@
 // js/main.js
 import { WIREFRAME as WIRE_BASE } from './shapes.js';
 import { PARTICLE_NAMES, createParticles, renderParticles } from './particles.js';
+import {
+  MODES, installStyles, createCanvas, clearCanvas,
+  drawWire, drawShade, drawShadow, toHTML
+} from './render.js';
 
-// Дополнительные файлы грузятся отдельно: если один сломан,
-// остальной интерфейс работает, а причина видна в строке статуса.
-const EXTRA_FILES = ['./shapes2.js', './shapes-extra.js'];
+// Файлы с фигурами. Каждый грузится отдельно: сломанный не ломает остальные.
+const EXTRA_FILES = ['./shapes2.js', './shapes3.js', './shapes-extra.js'];
 
 // ---------- Каркасные фигуры ----------
 const WIREFRAME = {};
@@ -39,12 +42,13 @@ async function loadExtras() {
   }
 }
 
-// ---------- Настройки (как в cube.ps1) ----------
+// ---------- Настройки ----------
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
 const SETTINGS = { ...DEFAULTS, shape: 'spikeball', showStatus: true, debug: true };
 let dir = 1;
 let paused = false;
 let ax = 0, ay = 0;
+let modeIdx = 0;
 
 // ---------- DOM ----------
 const $screen = document.getElementById('screen');
@@ -54,7 +58,7 @@ const $status = document.getElementById('status');
 
 // ---------- Состояние ----------
 let cellW = 8, cellH = 16, W = 80, H = 24;
-let grid = [], zbuf = new Float64Array(0);
+let cv = createCanvas(W, H);
 let curName = '', model = null, pstate = null, isParticle = false, lastError = '';
 
 // ---------- Размер сетки по размеру окна ----------
@@ -65,11 +69,10 @@ function layout() {
   cellH = r.height / 10;
   W = Math.max(20, Math.floor(innerWidth / cellW) - 1);
   H = Math.max(10, Math.floor(innerHeight / cellH) - (SETTINGS.showStatus ? 2 : 1));
-  grid = new Array(W * H).fill(' ');
-  zbuf = new Float64Array(W * H);
+  cv = createCanvas(W, H);
 }
 
-// ---------- Список фигур в выпадающем меню ----------
+// ---------- Список фигур ----------
 function buildSelect() {
   const g1 = document.createElement('optgroup');
   g1.label = 'Каркас';
@@ -146,7 +149,7 @@ function resetSettings() {
 }
 
 // ---------- Клавиши: физическая клавиша важнее раскладки ----------
-const RU_TO_LAT = { 'я': 'z', 'ч': 'x', 'т': 'n', 'з': 'p', 'к': 'r', 'в': 'd' };
+const RU_TO_LAT = { 'я': 'z', 'ч': 'x', 'т': 'n', 'з': 'p', 'к': 'r', 'в': 'd', 'ь': 'm' };
 
 function keyOf(e) {
   if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
@@ -183,6 +186,8 @@ window.addEventListener('keydown', (e) => {
       shiftShape(1); break;
     case 'p':
       shiftShape(-1); break;
+    case 'm':
+      modeIdx = (modeIdx + 1) % MODES.length; break;
     case 'escape':
       resetSettings(); break;
     default:
@@ -196,72 +201,17 @@ $select.addEventListener('change', () => {
   $select.blur();
 });
 
-// ---------- Каркасная отрисовка ----------
-function plotWire(x, y, z, c) {
-  if (x < 0 || y < 0 || x >= W || y >= H) return;
-  const idx = y * W + x;
-  if (!SETTINGS.depthCull) { grid[idx] = c; return; }
-  if (z >= zbuf[idx]) { zbuf[idx] = z; grid[idx] = c; }
-}
-
-function drawLine(a, b) {
-  let x0 = Math.round(a[0]), y0 = Math.round(a[1]);
-  const x1 = Math.round(b[0]), y1 = Math.round(b[1]);
-  const z0 = a[2], z1 = b[2];
-  const dx = Math.abs(x1 - x0);
-  const dy = -Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1;
-  const sy = y0 < y1 ? 1 : -1;
-  const steps = Math.max(dx, -dy, 1);
-  let err = dx + dy;
-  let i = 0;
-  for (;;) {
-    const t = i / steps;
-    const c = ((((x0 * 7 + y0 * 13) % 5) + 5) % 5) < 3 ? '0' : '1';
-    plotWire(x0, y0, z0 + (z1 - z0) * t, c);
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
-    i++;
-  }
-}
-
-function drawWire(cx, cy, scale) {
-  const ca = Math.cos(ax), sa = Math.sin(ax);
-  const cb = Math.cos(ay), sb = Math.sin(ay);
-  const V = model.verts;
-  const P = new Array(V.length);
-  for (let i = 0; i < V.length; i++) {
-    const [x, y, z] = V[i];
-    const y1 = y * ca - z * sa;
-    const z1 = y * sa + z * ca;
-    const x2 = x * cb + z1 * sb;
-    const z2 = -x * sb + z1 * cb;
-    let d = z2 + 4.5;
-    if (d < 0.2) d = 0.2;
-    const inv = 1 / d;
-    P[i] = [cx + x2 * scale * inv * 4, cy + y1 * scale * inv * 2, -d];
-  }
-  const E = model.edges;
-  for (let k = 0; k < E.length; k += 2) {
-    const a = P[E[k]], b = P[E[k + 1]];
-    if (a && b) drawLine(a, b);
-  }
-}
-
 // ---------- Кадр ----------
 function render(dt) {
   if (!paused) {
     ax += 1.25 * SETTINGS.speed * dt * dir;
     ay += 1.75 * SETTINGS.speed * dt * dir;
   }
-  grid.fill(' ');
-  zbuf.fill(-Infinity);
+  clearCanvas(cv);
 
   const scale = Math.min(W / 4.9, H / 2.45) * SETTINGS.zoom;
   const cx = W / 2, cy = H / 2;
-  let info;
+  let info, modeLabel;
 
   if (isParticle) {
     if (pstate) {
@@ -269,26 +219,36 @@ function render(dt) {
         cx, cy, scale,
         dt: paused ? 0 : dt,
         speed: SETTINGS.speed, dir,
-        w: W, h: H, grid, zbuf
+        w: W, h: H, grid: cv.ch, zbuf: cv.z
       });
     }
     info = 'particles';
+    modeLabel = 'Частицы';
   } else if (model) {
-    drawWire(cx, cy, scale);
+    const view = { ax, ay, cx, cy, scale, depthCull: SETTINGS.depthCull };
+    const mode = MODES[modeIdx];
+    if (mode.id === 'shade') {
+      drawShade(cv, model, view);
+    } else if (mode.id === 'shadow') {
+      drawShadow(cv, model, view);
+      drawWire(cv, model, view);
+    } else {
+      drawWire(cv, model, view);
+    }
     info = `edges=${model.edges.length / 2}`;
+    modeLabel = mode.label;
   } else {
     info = 'error';
+    modeLabel = '-';
   }
 
-  const rows = [];
-  for (let y = 0; y < H; y++) rows.push(grid.slice(y * W, y * W + W).join(''));
-  $screen.textContent = rows.join('\n');
+  $screen.innerHTML = toHTML(cv);
 
   if (SETTINGS.showStatus) {
     const loadInfo = loadErrors.length ? 'LOAD ERROR: ' + loadErrors.join('; ') + ' | ' : '';
     $status.textContent = lastError
       ? loadInfo + 'ERROR: ' + lastError
-      : loadInfo + `Shape: ${curName} | ${info} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
+      : loadInfo + `Shape: ${curName} | ${info} | Mode: ${modeLabel} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | M=mode R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
   }
 }
 
@@ -308,6 +268,7 @@ function frame(now) {
 
 // ---------- Старт ----------
 async function boot() {
+  installStyles();
   $status.textContent = 'Загрузка фигур...';
   await loadExtras();
   WIRE_NAMES = Object.keys(WIREFRAME);
