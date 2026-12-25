@@ -1,4 +1,4 @@
-// js/loader.js — экран загрузки в стиле пульта: тёмная панель, тонкий неоновый каркас, прогресс-линия.
+// js/loader.js — экран загрузки в стиле пульта: тёмная панель, тонкий каркас, прогресс-линия. Чёрно-белая гамма.
 // Заменяет весь файл. index.html менять не нужно (строка с loader.js уже есть).
 
 const MIN_MS = 1400;
@@ -6,15 +6,15 @@ const JS_DIR = new URL('js/', location.href);
 const MAIN_URL = new URL('js/main.js', location.href);
 const started = performance.now();
 
-const C_LINE = '#1b2a30';
-const C_LINE2 = '#2b414a';
-const C_MAIN = '#22c8ff';
-const C_HOT = '#e7f2f1';
-const C_ERR = '#ff7373';
+const C_LINE = '#1f1f1f';
+const C_LINE2 = '#3a3a3a';
+const C_MAIN = '#f0f0f0';
+const C_HOT = '#f0f0f0';
+const C_ERR = '#f0f0f0';
 
 const CSS = `
 #ld{
-  position:fixed;inset:0;z-index:10000;background:#000;color:#e7f2f1;
+  position:fixed;inset:0;z-index:10000;background:#000;color:#f0f0f0;
   font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   display:flex;flex-direction:column;
   transition:opacity .4s ease;
@@ -32,7 +32,7 @@ const CSS = `
 }
 #ld .ld-tag{
   margin-left:auto;font-family:"Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;
-  font-size:11px;color:#82989d;white-space:nowrap;
+  font-size:11px;color:#9a9a9a;white-space:nowrap;
 }
 #ld .ld-stage{
   flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -47,11 +47,11 @@ const CSS = `
 #ld .ld-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 #ld .ld-label{
   font-family:"Bahnschrift","DIN Alternate","Segoe UI Variable Display","Trebuchet MS",sans-serif;
-  font-size:12px;font-weight:500;letter-spacing:.05em;color:#82989d;white-space:nowrap;
+  font-size:12px;font-weight:500;letter-spacing:.05em;color:#9a9a9a;white-space:nowrap;
 }
 #ld .ld-pct{
   font-family:"Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;
-  font-size:11px;color:#e7f2f1;font-variant-numeric:tabular-nums;white-space:nowrap;
+  font-size:11px;color:#f0f0f0;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 #ld .ld-bar{
   position:relative;height:2px;background:${C_LINE2};overflow:hidden;
@@ -64,7 +64,7 @@ const CSS = `
 @keyframes ld-slide{0%{left:-28%}100%{left:100%}}
 #ld .ld-sub{
   font-family:"Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;
-  font-size:11px;color:#566b72;min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:11px;color:#6b6b6b;min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 #ld-err{
   font-family:"Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;
@@ -74,14 +74,14 @@ const CSS = `
 #ld-err:empty{display:none}
 #ld .ld-foot{
   flex:none;height:32px;box-sizing:border-box;display:flex;align-items:center;gap:18px;
-  padding:0 20px;border-top:1px solid ${C_LINE};color:#566b72;
+  padding:0 20px;border-top:1px solid ${C_LINE};color:#6b6b6b;
   font-family:"Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;
   font-size:11px;white-space:nowrap;overflow:hidden;
 }
 #ld .ld-foot span{display:flex;align-items:center;gap:5px}
 #ld .ld-foot kbd{
-  font:10px "Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;color:#e7f2f1;
-  padding:1px 5px;border:1px solid ${C_LINE2};border-radius:2px;background:#0c1419;
+  font:10px "Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;color:#f0f0f0;
+  padding:1px 5px;border:1px solid ${C_LINE2};border-radius:2px;background:#141414;
 }
 @media (max-width:560px){
   #ld .ld-tag,#ld .ld-foot span:nth-child(n+3){display:none}
