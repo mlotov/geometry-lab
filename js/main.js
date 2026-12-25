@@ -436,39 +436,41 @@ function render(dt) {
 // ---------- статус и панель ----------
 function buildStatus() {
   const modeLabel = isParticle
-    ? 'Частицы' + (trailOn ? ' +след' : '') + (hdOn ? ' +HD' : '')
+    ? 'частицы' + (trailOn ? ' + след' : '') + (hdOn ? ' + HD' : '')
     : MODES[modeIdx].label;
   const info = isParticle
-    ? 'particles'
-    : (model ? `V:${model.V.length} E:${model.E.length}` : 'нет модели');
+    ? 'особая фигура'
+    : (model ? `${model.V.length} вершин, ${model.E.length} рёбер` : 'нет модели');
   const parts = [
     curName,
     info,
-    `Mode: ${modeLabel}${isParticle ? '' : ` (${modeIdx + 1}/${MODES.length})`}`,
-    `BG: ${light ? 'white' : 'black'}`,
-    `Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''}`,
-    `FPS: ${SETTINGS.fps}`,
-    `Speed: ${SETTINGS.speed.toFixed(2)}`,
-    `Zoom: ${SETTINGS.zoom.toFixed(2)}`,
-    `Font: ${fontPx}px`,
-    'N/P M B T H [] R V Space D ESC',
+    `режим: ${modeLabel}`,
+    `${SETTINGS.fps} кадр/с`,
+    `скорость ${SETTINGS.speed.toFixed(2)}`,
+    `масштаб ${SETTINGS.zoom.toFixed(2)}`,
+    `шрифт ${fontPx}px`,
+    light ? 'светлый фон' : 'тёмный фон',
+    paused ? 'пауза' : (dir > 0 ? 'ход вперёд' : 'ход назад'),
   ];
   const pre = [];
-  if (LOAD_ERRORS.length) pre.push('LOAD ERROR: ' + LOAD_ERRORS.join('; '));
+  if (LOAD_ERRORS.length) pre.push('ОШИБКА ЗАГРУЗКИ: ' + LOAD_ERRORS.join('; '));
   if (lastError) pre.push(lastError);
-  if (renderErr) pre.push('render: ' + renderErr);
-  return (pre.length ? pre.join(' | ') + ' | ' : '') + parts.join(' | ');
+  if (renderErr) pre.push('отрисовка: ' + renderErr);
+  return (pre.length ? pre.join(' · ') + ' · ' : '') + parts.join(' · ');
 }
 function setVal(el, v) {
   if (document.activeElement !== el && el.value !== v) el.value = v;
 }
 function syncUI() {
   if (!ui) return;
+  const hintText = isParticle
+    ? (hdOn
+      ? 'Особая фигура в режиме Макс. графика. M — сменить режим'
+      : 'Особая фигура: вращение не применяется, след — кнопка T')
+    : MODES[modeIdx].hint;
+  ui.sync({ shape: curName, isParticle, modeIdx, light, trailOn, panelOpen, hint: hintText });
   setVal(ui.modeSel, isParticle ? 'particles' : 'm' + modeIdx);
   setVal(shapeSelect, curName);
-  ui.btnBg.textContent = light ? 'Фон: белый' : 'Фон: тёмный';
-  ui.btnTrail.textContent = trailOn ? 'След: вкл' : 'След: выкл';
-  ui.btnTrail.disabled = !isParticle;
   setVal(ui.rotSel, preset);
   const sx = vel.x.toFixed(2);
   const sy = vel.y.toFixed(2);
@@ -486,13 +488,6 @@ function syncUI() {
   const ss = SETTINGS.speed.toFixed(2);
   setVal(ui.speed.input, ss); ui.speed.out.textContent = ss;
   setVal(ui.font.input, String(fontPx)); ui.font.out.textContent = fontPx + 'px';
-  ui.body.classList.toggle('collapsed', !panelOpen);
-  ui.btnToggle.textContent = panelOpen ? '▾' : '▸';
-  ui.hint.textContent = isParticle
-    ? (hdOn
-      ? 'Особая фигура в режиме Макс. графика. M — сменить режим'
-      : 'Особая фигура: вращение не применяется, след — кнопка T')
-    : MODES[modeIdx].hint;
 }
 // ---------- действия ----------
 function applyPreset(id) {
@@ -572,6 +567,7 @@ function handleKey(k) {
     case 'b': setLight(!light); return true;
     case 't': trailOn = !trailOn; return true;
     case 'h': panelOpen = !panelOpen; return true;
+    case '/': if (ui) ui.openPicker(); return true;
     case '[': setFont(fontPx - 1); return true;
     case ']': setFont(fontPx + 1); return true;
     case 'Escape': resetView(); return true;
@@ -603,9 +599,11 @@ function handleKey(k) {
 }
 function bindKeys() {
   window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (ui && ui.isPickerOpen && ui.isPickerOpen()) return;
+    if (t && t.id === 'spSearch') return;
     const k = keyOf(e);
     if (k === 'Tab') return;
-    const t = e.target;
     if (t && BLUR_TAGS.includes(t.tagName)) t.blur();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (handleKey(k)) e.preventDefault();
@@ -696,7 +694,7 @@ function bindPanel() {
   blurOnChange(ui.speed.input);
   ui.font.input.addEventListener('input', () => setFont(parseFloat(ui.font.input.value)));
   blurOnChange(ui.font.input);
-  ui.btnBg.addEventListener('click', () => setLight(!light));
+  ui.bgBtns.forEach((b) => b.addEventListener('click', () => setLight(b.dataset.val === '1')));
   ui.btnTrail.addEventListener('click', () => {
     if (isParticle) trailOn = !trailOn;
   });
@@ -754,6 +752,7 @@ async function boot() {
   prevMode = modeIdx;
   hdIdx = MODES.findIndex((m) => m.id === 'hd');
   buildSelect(groups);
+  if (window.innerWidth <= 760) panelOpen = false;
   ui = createPanel(shapeSelect, MODES, ROT_PRESETS);
   bindPanel();
   bindKeys();
