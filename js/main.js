@@ -28,6 +28,7 @@ const EXTRA_FILES = [
   './shapes16.js',
   './shapes17.js',
   './shapes18.js',
+  './shapes19.js',
   './shapes-extra.js',
 ];
 
