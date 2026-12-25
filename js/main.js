@@ -9,7 +9,6 @@ import { installUI, createPanel, fillModes } from './ui.js';
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 const EXTRA_FILES = [
-  './shapes.js',
   './shapes2.js',
   './shapes3.js',
   './shapes4.js',
