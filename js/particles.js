@@ -4,6 +4,8 @@ const TAU = Math.PI * 2;
 const PAL = '.:-=+*#@';
 const TILT_C = Math.cos(0.38), TILT_S = Math.sin(0.38);
 const frac = v => v - Math.floor(v);
+// детерминированный псевдослучайный 0..1 по целому n (для повторяемых событий)
+const hash1 = n => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 export const PARTICLE_NAMES = [
   'blackhole', 'galaxy',
   'supernova', 'fountain', 'aurora', 'nebula', 'comet',
@@ -14,6 +16,8 @@ export const PARTICLE_NAMES = [
   'double_helix', 'portal', 'shockwave', 'firework', 'magnetic',
   'blizzard', 'sandstorm', 'cherry_blossom', 'solar_flare', 'binary_star',
   'asteroid_belt', 'campfire', 'whirlpool', 'shooting_star', 'bokeh',
+  'warp_speed', 'torus_flow', 'heart_beat', 'lightning_arc', 'orbit_trails',
+  'ripple_pool', 'smoke_rings', 'sparkler', 'lissajous_dust', 'medusa_bloom',
 ];
 export function createParticles(name, rnd = Math.random) {
   const st = { name, rnd, NP: 0, bhAngle: 0, animT: 0, spinY: 0 };
@@ -336,7 +340,7 @@ const SHARED = {
       o[0] = Math.cos(ang) * r;
       o[1] = Math.sin(ang) * r;
       o[2] = p.uz * 0.06;
-      o[3] = 0.1 + 0.6 * Math.pow(Math.max(0, Math.sin(7 * ang + t * 1.5)), );
+      o[3] = 0.1 + 0.6 * Math.pow(Math.max(0, Math.sin(7 * ang + t * 1.5)), 2);
     } else {
       // кольцо у края диска луны, блик бегает по кругу
       o[0] = Math.cos(ang) * 0.42;
@@ -541,6 +545,141 @@ const SHARED = {
     o[1] = (2 * p.rb - 1) * 0.9 + 0.15 * Math.cos(t * 0.4 + p.rc * TAU);
     o[2] = (2 * p.rc - 1) * 0.9;
     o[3] = 0.2 + 0.8 * Math.pow(Math.max(0, Math.sin(t * 0.9 + p.ra * TAU)), 2);
+  },
+  // ---------- новые особые ----------
+  warp_speed(p, t, o) {
+    const fl = frac(p.ra + t * (0.15 + 0.25 * p.rb));
+    const a = p.rc * TAU;
+    const rad = 0.04 + 0.95 * fl * fl;
+    o[0] = Math.cos(a) * rad;
+    o[1] = Math.sin(a) * rad;
+    o[2] = 2 * fl - 1;
+    o[3] = 0.1 + 0.9 * fl;
+  },
+  torus_flow(p, t, o) {
+    const R = 0.62, r = 0.3;
+    const v = p.ra * TAU + t * (0.9 + 0.4 * p.rb);
+    const u = p.rc * TAU + t * 0.25;
+    const rr = R + r * Math.cos(v);
+    o[0] = rr * Math.cos(u);
+    o[1] = r * Math.sin(v);
+    o[2] = rr * Math.sin(u);
+    o[3] = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(v));
+  },
+  heart_beat(p, t, o) {
+    const tt = p.ra * TAU;
+    const hx = 16 * Math.pow(Math.sin(tt), 3) / 18;
+    const hy = (13 * Math.cos(tt) - 5 * Math.cos(2 * tt) - 2 * Math.cos(3 * tt) - Math.cos(4 * tt) + 2.5) / 18;
+    const beat = 1 + 0.1 * Math.pow(Math.max(0, Math.sin(t * 5)), 6);
+    const outline = p.rc < 0.55;
+    const f = outline ? 1 : Math.sqrt(p.rb) * 0.9;
+    o[0] = hx * f * beat;
+    o[1] = hy * f * beat;
+    o[2] = p.uz * 0.06;
+    o[3] = outline ? 0.75 + 0.25 * Math.sin(t * 5 + p.rb * TAU) : 0.12 + 0.18 * p.rb;
+  },
+  lightning_arc(p, t, o) {
+    const g = Math.floor(p.rc * 5);
+    const x = t * 2.2 + g * 0.61;
+    const ev = Math.floor(x);
+    const ph = x - ev;
+    const bx = (hash1(ev * 3.1 + g * 7.7) * 2 - 1) * 0.8;
+    const bz = (hash1(ev * 5.3 + g * 1.9) * 2 - 1) * 0.8;
+    const j = Math.floor(p.ra * 16);
+    const jx = (hash1(ev * 13.7 + j * 2.3 + g * 5.1) * 2 - 1) * 0.12;
+    const jz = (hash1(ev * 9.1 + j * 4.7 + g * 3.3) * 2 - 1) * 0.12;
+    o[0] = bx + jx;
+    o[1] = 0.95 - 1.9 * p.ra;
+    o[2] = bz + jz;
+    const flash = ph < 0.3 ? 1 - ph / 0.3 : 0;
+    o[3] = 0.05 + flash * (0.6 + 0.4 * p.rb);
+  },
+  orbit_trails(p, t, o) {
+    if (p.rb < 0.08) {
+      // ядро в центре
+      o[0] = p.ux * 0.12; o[1] = p.uy * 0.12; o[2] = p.uz * 0.12;
+      o[3] = 0.9;
+      return;
+    }
+    const g = Math.floor(p.rc * 4);
+    const R = 0.3 + 0.2 * g;
+    const inc = 0.2 + 0.25 * g;
+    const head = t * (0.9 / Math.sqrt(R)) + g * 1.7;
+    const a = head - p.ra * 1.2;
+    o[0] = Math.cos(a) * R;
+    o[1] = Math.sin(a) * R * Math.sin(inc);
+    o[2] = Math.sin(a) * R * Math.cos(inc);
+    o[3] = 0.1 + 0.9 * Math.pow(1 - p.ra, 2);
+  },
+  ripple_pool(p, t, o) {
+    const g = Math.floor(p.rc * 5);
+    if (g === 0) {
+      // поверхность воды: редкие точки
+      o[0] = (2 * p.ra - 1) * 0.9; o[1] = -0.5; o[2] = (2 * p.rb - 1) * 0.9;
+      o[3] = 0.08;
+      return;
+    }
+    const cxm = (hash1(g * 3.1) * 2 - 1) * 0.45;
+    const czm = (hash1(g * 7.3) * 2 - 1) * 0.45;
+    const ph = frac(t * 0.3 + g * 0.23);
+    const R = 0.05 + 0.75 * ph;
+    const a = p.ra * TAU;
+    o[0] = cxm + Math.cos(a) * R;
+    o[1] = -0.5 + 0.03 * Math.sin(R * 18 - t * 6) * (1 - ph);
+    o[2] = czm + Math.sin(a) * R;
+    o[3] = Math.pow(1 - ph, 1.5) * (0.5 + 0.5 * p.rb);
+  },
+  smoke_rings(p, t, o) {
+    const g = Math.floor(p.rc * 5);
+    const ph = frac(t * 0.15 + g * 0.2);
+    const a = p.ra * TAU;
+    const R = (0.25 + 0.3 * ph) + (p.rb - 0.5) * 0.03;
+    o[0] = Math.cos(a) * R;
+    o[1] = -0.9 + 1.8 * ph + 0.03 * Math.sin(a * 3 + t);
+    o[2] = Math.sin(a) * R;
+    o[3] = Math.sin(Math.PI * ph) * (0.5 + 0.5 * p.rb);
+  },
+  sparkler(p, t, o) {
+    const fl = frac(p.ra + t * (0.6 + 0.4 * p.rb));
+    const te = t - fl * 0.9; // момент рождения искры
+    const a = te * 1.3;
+    const sx = Math.cos(a) * 0.55, sz = Math.sin(a) * 0.55;
+    const sy = 0.15 * Math.sin(te * 2.1);
+    o[0] = sx + p.ux * 0.22 * fl;
+    o[1] = sy + p.uy * 0.22 * fl - 0.25 * fl * fl;
+    o[2] = sz + p.uz * 0.22 * fl;
+    o[3] = (1 - fl) * (0.6 + 0.4 * p.rc);
+  },
+  lissajous_dust(p, t, o) {
+    const th = p.ra * TAU + t * 0.25;
+    o[0] = 0.9 * Math.sin(3 * th + t * 0.3) + 0.04 * p.ux;
+    o[1] = 0.9 * Math.sin(2 * th) + 0.04 * p.uy;
+    o[2] = 0.9 * Math.cos(5 * th) + 0.04 * p.uz;
+    o[3] = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(t * 2 + p.rb * TAU)), 2);
+  },
+  medusa_bloom(p, t, o) {
+    const pulse = 1 + 0.1 * Math.sin(t * 3);
+    if (p.rc >= 0.5) {
+      // купол: phi от вершины (0) до края (π/2)
+      const phi = p.rb * Math.PI * 0.5;
+      const rad = 0.55 * Math.sin(phi) * pulse;
+      const a = p.ra * TAU;
+      o[0] = Math.cos(a) * rad;
+      o[1] = 0.3 + 0.45 * Math.cos(phi) * pulse;
+      o[2] = Math.sin(a) * rad;
+      o[3] = (0.35 + 0.65 * Math.sin(phi)) * (0.8 + 0.2 * Math.sin(t * 3));
+    } else {
+      // щупальца: свисают от края купола, волнуются
+      const s = Math.floor(p.ra * 8);
+      const a0 = (s / 8) * TAU;
+      const len = p.rb;
+      const rad = 0.5 * (1 - 0.3 * len);
+      const wv = 0.08 * len * Math.sin(len * 9 - t * 3 + s);
+      o[0] = Math.cos(a0) * rad + wv;
+      o[1] = 0.3 - 1.2 * len;
+      o[2] = Math.sin(a0) * rad + wv * 0.5;
+      o[3] = (1 - len) * 0.7 + 0.15;
+    }
   },
 };
 function renderShared(st, env) {
