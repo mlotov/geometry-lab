@@ -4,15 +4,15 @@ html, body {
   overflow: hidden;
   background: #000;
 }
-
 html.light, html.light body {
   background: #fff;
 }
-
 #screen {
   position: absolute;
   left: 0;
   top: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   font-family: Consolas, 'Courier New', monospace;
   line-height: 1;
@@ -22,15 +22,19 @@ html.light, html.light body {
   cursor: grab;
   color: #e2e2e2;
 }
-
 #screen:active {
   cursor: grabbing;
 }
-
 html.light #screen {
   color: #222;
 }
-
+#hd {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  pointer-events: none;
+}
 #probe {
   position: absolute;
   left: 0;
@@ -41,7 +45,6 @@ html.light #screen {
   line-height: 1;
   white-space: pre;
 }
-
 #status {
   position: fixed;
   left: 8px;
@@ -51,7 +54,6 @@ html.light #screen {
   pointer-events: none;
   white-space: pre;
 }
-
 html.light #status {
   color: #555;
 }
