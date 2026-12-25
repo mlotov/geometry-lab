@@ -38,6 +38,84 @@ const EXTRA_FILES = [
   './shapes28.js',
   './shapes-extra.js',
 ];
+// ---------- порядок в списке фигур ----------
+// 'categories' — группы по темам, внутри по алфавиту; 'alpha' — один алфавитный список
+const SHAPE_VIEW = 'categories';
+const PARTICLE_LABEL = 'Особые';
+const OTHER_LABEL = 'Прочее';
+// Имя фигуры попадает в первую группу, где оно указано. Неизвестные имена — в «Прочее».
+const SHAPE_CATS = [
+  ['Геометрия', `
+    cube tetrahedron octahedron icosahedron dodecahedron pyramid star diamond
+    tesseract menger cuboctahedron hexprism sierpinski sierpinski_tetra cantor_cube
+    stella_octangula rhombic_dodecahedron antiprism stellated_octa geosphere soccer gem
+    truncated_tetra icosidodecahedron rhombicuboctahedron truncated_octa truncated_cube
+    square_antiprism octagram hexagram dodecagram pentagram bipyramid tetra_spikes
+    cube_spikes triangular_prism pentagonal_prism pent_pyramid zigzag_column
+    octagonal_prism hex_antiprism hex_pyramid hex_bipyramid trapezohedron star_prism
+    box wedge frustum cross_prism hollow_prism twisted_prism hex_crystal cube_in_cube
+    rounded_cube cylinder cone capsule dome barrel cross3d lattice hex_grid
+    pyramid_grid spiral_pyramid pyramid_stack neural_net complete_graph petersen
+  `],
+  ['Кривые и узлы', `
+    helix dna torusknot trefoil figure8 heart rose spiro vortex phi spiralcone
+    lissajous lissajous_knot lorenz rossler aizawa thomas halvorsen
+    log_spiral archimedes_spiral cycloid_curve epicycloid hypotrochoid cinquefoil
+    deltoid nephroid cardioid bicorn viviani astroid crescent loxodrome conic_helix
+    toroidal_helix bezier_loop zigzag_helix double_spiral paraboloid_spiral
+    helix_bundle cube_spiral koch hilbert dragon_curve mandala flowerlife
+    lemniscate_ribbon sine_ribbon hopf
+  `],
+  ['Поверхности', `
+    torus sphere klein mobius hyperboloid catenoid helicoid enneper saddle supershape
+    spikeball wavetorus star_torus spindle egg pear ellipsoid twisted wave_grid
+    egg_crate cross_cap double_cone radial_wave bumpy_sphere superellipsoid horn
+    pillow bent_sheet conoid bowl wave_cylinder paraboloid hypar pseudosphere scherk
+    sinc_wave sine_bowl sph_mode ripple_torus polar_cos fold_sheet twisted_plane
+    tri_saddle cone_sheet gaussian_hill dini tractroid whitney chladni harmonic ripple
+    globe fibonacci_sphere nested_spheres
+  `],
+  ['Природа', `
+    tree seashell flower lotus nautilus urchin mushroom toadstool butterfly fern
+    jellyfish sunflower leaf tulip snowflake acorn onion bamboo coral bush fish turtle
+    snail volcano mountain sprout pumpkin cactus pine starfish cloud wheat bird owl
+    crab bean beehive honeycomb monkey lightning
+  `],
+  ['Здания и сооружения', `
+    house castle city lighthouse windmill pagoda arch_bridge clock_tower skyscraper
+    watchtower torii amphitheater well suspension_bridge carousel ferris_wheel
+    roller_coaster lamp_post stone_arch pillar_row catenary_arch stairs spiral_stairs
+    ziggurat tent
+  `],
+  ['Транспорт и механика', `
+    car rocket boat anchor gyroscope gear cycloid_wheel wagon_wheel spring chain
+    wrench hammer anvil
+  `],
+  ['Предметы', `
+    vase cup bottle lantern chair table bookshelf umbrella key bucket spoon fork
+    ladder goblet handbell bell pawn wineglass crown hourglass candle armillary kite
+    dumbbell tripod bowtie compass ring ice_cream cupcake balloon horseshoe dice
+    paper_plane pinwheel clock_face syringe magnet battery padlock headphones
+    tuning_fork metronome joystick radio_set phone_slab pen_nib paperclip arrow_up
+    knight desk_lamp pocket_watch camera scissors open_book kettle top_hat guitar
+    gift_box mug pencil light_bulb trophy frying_pan rolling_pin whisk teapot
+    plate_stack decanter bread tongs colander saucepan grater jar screwdriver pliers
+    drill handsaw spirit_level measuring_tape paint_roller flashlight microphone
+    laptop speaker calculator rubber_duck teddy_bear yo_yo spinning_top playing_card
+    puzzle_cube skateboard tennis_ball bowling_pin chess_rook magnifier piggy_bank
+  `],
+  ['Орбы и интерфейс', `
+    orb_stack orb_cluster halo_ring voice_ring voice_wave shock_rings pulse_orb
+    signal_arcs orb_echo nova_orb bead_ring orb_grid voice_stack hud_dial radar_sweep
+    eq_bars waveform_tube drop_ripples electron_orbits orb_cube beacon orb_lattice
+    orb_spiral comet_orbs beaded_helix ribbon_loop orbit_rings atom
+  `],
+  ['Космос и фэнтези', `
+    moon sun satellite ufo saturn asteroid constellation rune_circle portal_arch
+    sword shield potion wand feather chalice amulet crystal_shard crystal_cluster
+    ring_gem
+  `],
+].map(([label, s]) => [label, s.trim().split(/\s+/)]);
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
 const SETTINGS = { ...DEFAULTS, shape: 'spikeball', debug: true };
 const HD_K = 1.4; // в Макс. графике фигура крупнее, чем в символьных режимах
@@ -134,21 +212,43 @@ async function loadExtras() {
     }
   }
 }
-function buildSelect() {
+// Группы для селектора: [{label, names}]. label = null — без группы.
+function buildGroups() {
+  const byName = (a, b) => a.localeCompare(b);
+  const particles = [...PARTICLE_NAMES].sort(byName);
+  if (SHAPE_VIEW === 'alpha') {
+    return [{ label: null, names: [...WIRE_NAMES, ...particles].sort(byName) }];
+  }
+  const catOf = new Map();
+  for (const [label, names] of SHAPE_CATS) {
+    for (const n of names) if (!catOf.has(n)) catOf.set(n, label);
+  }
+  const buckets = new Map(SHAPE_CATS.map(([label]) => [label, []]));
+  buckets.set(OTHER_LABEL, []);
+  for (const n of WIRE_NAMES) {
+    buckets.get(catOf.get(n) || OTHER_LABEL).push(n);
+  }
+  const groups = [];
+  for (const [label, names] of buckets) {
+    if (!names.length) continue;
+    groups.push({ label, names: names.sort(byName) });
+  }
+  groups.push({ label: PARTICLE_LABEL, names: particles });
+  return groups;
+}
+function buildSelect(groups) {
   shapeSelect.innerHTML = '';
-  const addGroup = (label, names) => {
-    const g = document.createElement('optgroup');
-    g.label = label;
-    for (const n of names) {
+  for (const g of groups) {
+    const host = g.label ? document.createElement('optgroup') : shapeSelect;
+    if (g.label) host.label = `${g.label} (${g.names.length})`;
+    for (const n of g.names) {
       const o = document.createElement('option');
       o.value = n;
       o.textContent = n;
-      g.appendChild(o);
+      host.appendChild(o);
     }
-    shapeSelect.appendChild(g);
-  };
-  addGroup('Каркас', WIRE_NAMES);
-  addGroup('Особые', PARTICLE_NAMES);
+    if (g.label) shapeSelect.appendChild(host);
+  }
 }
 function prepareModel(raw) {
   const src = raw && raw.verts ? raw.verts : [];
@@ -608,12 +708,13 @@ async function boot() {
   addShapes(WIREFRAME, 'shapes.js');
   await loadExtras();
   WIRE_NAMES = [...WIRE.keys()];
-  ALL = [...WIRE_NAMES, ...PARTICLE_NAMES];
+  const groups = buildGroups();
+  ALL = groups.flatMap((g) => g.names);
   const idx = MODES.findIndex((m) => m.id === DEFAULT_MODE);
   modeIdx = idx >= 0 ? idx : 0;
   prevMode = modeIdx;
   hdIdx = MODES.findIndex((m) => m.id === 'hd');
-  buildSelect();
+  buildSelect(groups);
   ui = createPanel(shapeSelect, MODES, ROT_PRESETS);
   bindPanel();
   bindKeys();
