@@ -11,8 +11,24 @@ const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 
 const EXTRA_FILES = [
-  './shapes2.js', './shapes3.js', './shapes4.js',
-  './shapes5.js', './shapes6.js', './shapes-extra.js',
+  './shapes2.js',
+  './shapes3.js',
+  './shapes4.js',
+  './shapes5.js',
+  './shapes6.js',
+  './shapes7.js',
+  './shapes8.js',
+  './shapes9.js',
+  './shapes10.js',
+  './shapes11.js',
+  './shapes12.js',
+  './shapes13.js',
+  './shapes14.js',
+  './shapes15.js',
+  './shapes16.js',
+  './shapes17.js',
+  './shapes18.js',
+  './shapes-extra.js',
 ];
 
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
