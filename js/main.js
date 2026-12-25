@@ -78,6 +78,9 @@ const SHAPE_CATS = [
     box wedge frustum cross_prism hollow_prism twisted_prism hex_crystal cube_in_cube
     rounded_cube cylinder cone capsule dome barrel cross3d lattice hex_grid
     pyramid_grid spiral_pyramid pyramid_stack neural_net complete_graph petersen
+    heptagonal_prism octagonal_bipyramid triakis_tetrahedron triakis_octahedron oblique_prism
+    twisted_antiprism octa_in_cube heptagonal_antiprism square_cupola pentagonal_cupola
+    rhombic_triacontahedron square_gyrobicupola penteract twisted_cube
   `],
   ['Кривые и узлы', `
     helix dna torusknot trefoil figure8 heart rose spiro vortex phi spiralcone
@@ -87,6 +90,8 @@ const SHAPE_CATS = [
     toroidal_helix bezier_loop zigzag_helix double_spiral paraboloid_spiral
     helix_bundle cube_spiral koch hilbert dragon_curve mandala flowerlife
     lemniscate_ribbon sine_ribbon hopf
+    clelia_curve conical_spiral superellipse torus_knot_52 hypotrochoid_3d butterfly_curve
+    epitrochoid spherical_lissajous magnetic_field_line gosper_curve sierpinski_arrowhead levy_c_curve
   `],
   ['Поверхности', `
     torus sphere klein mobius hyperboloid catenoid helicoid enneper saddle supershape
@@ -96,22 +101,30 @@ const SHAPE_CATS = [
     sinc_wave sine_bowl sph_mode ripple_torus polar_cos fold_sheet twisted_plane
     tri_saddle cone_sheet gaussian_hill dini tractroid whitney chladni harmonic ripple
     globe fibonacci_sphere nested_spheres
+    monkey_saddle trefoil_tube roman_surface twisted_torus bounded_saddle rounded_square_torus
+    hyperboloid_two_sheet rosette_torus teardrop triple_twist_band golf_ball soap_foam
+    astroidal_ellipsoid braid_torus
   `],
   ['Природа', `
     tree seashell flower lotus nautilus urchin mushroom toadstool butterfly fern
     jellyfish sunflower leaf tulip snowflake acorn onion bamboo coral bush fish turtle
     snail volcano mountain sprout pumpkin cactus pine starfish cloud wheat bird owl
     crab bean beehive honeycomb monkey lightning
+    dragonfly scorpion seahorse bat ladybug strawberry pineapple peacock dolphin penguin
+    frog palm_tree
   `],
   ['Здания и сооружения', `
     house castle city lighthouse windmill pagoda arch_bridge clock_tower skyscraper
     watchtower torii amphitheater well suspension_bridge carousel ferris_wheel
     roller_coaster lamp_post stone_arch pillar_row catenary_arch stairs spiral_stairs
     ziggurat tent
+    aqueduct obelisk stepwell rotunda minaret greenhouse water_tower barn chapel silo
+    plaza_fountain gazebo
   `],
   ['Транспорт и механика', `
     car rocket boat anchor gyroscope gear cycloid_wheel wagon_wheel spring chain
     wrench hammer anvil
+    bulldozer crane forklift tractor wind_turbine crankshaft
   `],
   ['Предметы', `
     vase cup bottle lantern chair table bookshelf umbrella key bucket spoon fork
@@ -125,17 +138,21 @@ const SHAPE_CATS = [
     drill handsaw spirit_level measuring_tape paint_roller flashlight microphone
     laptop speaker calculator rubber_duck teddy_bear yo_yo spinning_top playing_card
     puzzle_cube skateboard tennis_ball bowling_pin chess_rook magnifier piggy_bank
+    typewriter sewing_machine binoculars barometer orrery bagpipes samovar caliper periscope
+    slide_rule soldering_iron clamp chisel saxophone kaleidoscope music_box lava_lamp
+    origami_crane zeppelin
   `],
   ['Орбы и интерфейс', `
     orb_stack orb_cluster halo_ring voice_ring voice_wave shock_rings pulse_orb
     signal_arcs orb_echo nova_orb bead_ring orb_grid voice_stack hud_dial radar_sweep
     eq_bars waveform_tube drop_ripples electron_orbits orb_cube beacon orb_lattice
     orb_spiral comet_orbs beaded_helix ribbon_loop orbit_rings atom
+    orb_tunnel spectrum_ring data_pillar focus_reticle wave_sphere radial_menu
   `],
   ['Космос и фэнтези', `
     moon sun satellite ufo saturn asteroid constellation rune_circle portal_arch
     sword shield potion wand feather chalice amulet crystal_shard crystal_cluster
-    ring_gem
+    ring_gem accretion_disc wormhole_throat star_gate comet_tail crystal_cave wizard_hat
   `],
 ].map(([label, s]) => [label, s.trim().split(/\s+/)]);
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
