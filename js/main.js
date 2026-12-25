@@ -1,14 +1,15 @@
 // js/main.js
+// Ввод, цикл кадра, статусная строка. Отрисовка в render.js, панель в ui.js.
 import { WIREFRAME as WIRE_BASE } from './shapes.js';
 import { PARTICLE_NAMES, createParticles, renderParticles } from './particles.js';
 import {
-  MODES, installStyles, createCanvas, clearCanvas,
-  drawWire, drawShade, drawShadow, drawDots, drawGlow, drawDensity,
+  MODES, DRAWERS, installStyles, createCanvas, clearCanvas,
   shadeParticles, applyTrail, toHTML
 } from './render.js';
+import { installUI, createPanel, fillModes } from './ui.js';
 
-// Файлы с фигурами. Каждый грузится отдельно: сломанный не ломает остальные.
-const EXTRA_FILES = ['./shapes2.js', './shapes3.js', './shapes4.js', './shapes-extra.js'];
+// Каждый файл грузится отдельно: сломанный не ломает остальные
+const EXTRA_FILES = ['./shapes2.js', './shapes3.js', './shapes4.js', './shapes5.js', './shapes-extra.js'];
 
 // ---------- Каркасные фигуры ----------
 const WIREFRAME = {};
@@ -46,27 +47,39 @@ async function loadExtras() {
 // ---------- Настройки ----------
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
 const SETTINGS = { ...DEFAULTS, shape: 'spikeball', showStatus: true, debug: true };
+const FONT_MIN = 8, FONT_MAX = 22;
+
 let dir = 1;
 let paused = false;
-let ax = 0, ay = 0;
+let ax = 0, ay = 0, time = 0;
 let modeIdx = 0;
 let light = false;
 let trailOn = true;
+let panelOpen = true;
+let fontPx = 14;
 
 // ---------- DOM ----------
 const $screen = document.getElementById('screen');
 const $probe = document.getElementById('probe');
 const $select = document.getElementById('shapeSelect');
 const $status = document.getElementById('status');
-let $btnMode, $btnBg, $btnTrail;
+let ui = null;
+let lastIsParticle = null;
 
 // ---------- Состояние ----------
 let cellW = 8, cellH = 16, W = 80, H = 24;
 let cv = createCanvas(W, H);
 let curName = '', model = null, pstate = null, isParticle = false, lastError = '';
 
-// ---------- Размер сетки по размеру окна ----------
+// ---------- Размер и шрифт ----------
+function applyFont() {
+  $screen.style.fontSize = fontPx + 'px';
+  $probe.style.fontSize = fontPx + 'px';
+  $status.style.fontSize = Math.max(10, fontPx - 2) + 'px';
+}
+
 function layout() {
+  applyFont();
   $probe.textContent = Array(10).fill('M'.repeat(100)).join('\n');
   const r = $probe.getBoundingClientRect();
   cellW = r.width / 100;
@@ -74,6 +87,11 @@ function layout() {
   W = Math.max(20, Math.floor(innerWidth / cellW) - 1);
   H = Math.max(10, Math.floor(innerHeight / cellH) - (SETTINGS.showStatus ? 2 : 1));
   cv = createCanvas(W, H);
+}
+
+function setFont(px) {
+  fontPx = Math.min(FONT_MAX, Math.max(FONT_MIN, px));
+  layout();
 }
 
 // ---------- Список фигур ----------
@@ -85,34 +103,6 @@ function buildSelect() {
   g2.label = 'Особые';
   for (const n of PARTICLE_NAMES) g2.append(new Option(n, n));
   $select.replaceChildren(g1, g2);
-}
-
-// ---------- Кнопки ----------
-function mkButton(action) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  // Не даём кнопке забрать фокус: иначе Space нажмёт её вместо паузы
-  b.addEventListener('mousedown', (e) => e.preventDefault());
-  b.addEventListener('click', action);
-  return b;
-}
-
-function buildTools() {
-  const tools = document.createElement('div');
-  tools.id = 'tools';
-  $btnMode = mkButton(cycleMode);
-  $btnBg = mkButton(toggleBg);
-  $btnTrail = mkButton(toggleTrail);
-  tools.append($btnMode, $btnBg, $btnTrail);
-  document.body.append(tools);
-}
-
-function updateTools() {
-  $btnMode.textContent = `Режим: ${isParticle ? 'Частицы' : MODES[modeIdx].label}`;
-  $btnBg.textContent = `Фон: ${light ? 'белый' : 'чёрный'}`;
-  $btnTrail.textContent = `След: ${trailOn ? 'вкл' : 'выкл'}`;
-  $btnMode.disabled = isParticle;
-  $btnTrail.disabled = !isParticle;
 }
 
 // ---------- Рёбра: плоский [a,b,a,b] или вложенный [[a,b],...] ----------
@@ -181,9 +171,9 @@ function resetSettings() {
   dir = 1;
 }
 
-// ---------- Действия (клавиши и кнопки используют одни и те же) ----------
-function cycleMode() {
-  modeIdx = (modeIdx + 1) % MODES.length;
+// ---------- Действия (клавиши и панель используют одни и те же) ----------
+function setMode(i) {
+  modeIdx = ((i % MODES.length) + MODES.length) % MODES.length;
 }
 
 function toggleBg() {
@@ -196,10 +186,21 @@ function toggleTrail() {
   if (!trailOn) cv.trail.fill(0);
 }
 
+function togglePanel() {
+  if (!ui) return;
+  panelOpen = !panelOpen;
+  ui.panel.classList.toggle('collapsed', !panelOpen);
+}
+
 // ---------- Клавиши: физическая клавиша важнее раскладки ----------
-const RU_TO_LAT = { 'я': 'z', 'ч': 'x', 'т': 'n', 'з': 'p', 'к': 'r', 'в': 'd', 'ь': 'm', 'и': 'b', 'е': 't' };
+const RU_TO_LAT = {
+  'я': 'z', 'ч': 'x', 'т': 'n', 'з': 'p', 'к': 'r', 'в': 'd',
+  'ь': 'm', 'и': 'b', 'е': 't', 'р': 'h',
+};
+const CODE_MAP = { BracketLeft: '[', BracketRight: ']' };
 
 function keyOf(e) {
+  if (CODE_MAP[e.code]) return CODE_MAP[e.code];
   if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
   if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
   const k = (e.key || '').toLowerCase();
@@ -208,7 +209,6 @@ function keyOf(e) {
 
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (document.activeElement === $select) $select.blur();
 
   const k = keyOf(e);
   let handled = true;
@@ -236,33 +236,69 @@ window.addEventListener('keydown', (e) => {
     case 'p':
       shiftShape(-1); break;
     case 'm':
-      cycleMode(); break;
+      setMode(modeIdx + 1); break;
     case 'b':
       toggleBg(); break;
     case 't':
       toggleTrail(); break;
-    case '1': case '2': case '3': case '4': case '5': case '6':
-      if (+k <= MODES.length) modeIdx = +k - 1;
-      else handled = false;
-      break;
+    case 'h':
+      togglePanel(); break;
+    case '[':
+      setFont(fontPx - 1); break;
+    case ']':
+      setFont(fontPx + 1); break;
     case 'escape':
       resetSettings(); break;
     default:
-      handled = false;
+      if (/^[0-9]$/.test(k)) {
+        const n = k === '0' ? 10 : +k;
+        if (n <= MODES.length) setMode(n - 1);
+        else handled = false;
+      } else {
+        handled = false;
+      }
   }
-  if (handled) e.preventDefault();
+
+  if (handled) {
+    e.preventDefault();
+    // Фокус с элементов панели снимаем, чтобы они не перехватывали клавиши
+    const a = document.activeElement;
+    if (a && a !== document.body && ['SELECT', 'INPUT', 'BUTTON'].includes(a.tagName)) a.blur();
+  }
 }, true);
 
-$select.addEventListener('change', () => {
-  loadShape($select.value);
-  $select.blur();
-});
+// ---------- Синхронизация панели с состоянием ----------
+function setText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function syncUI() {
+  if (isParticle !== lastIsParticle) {
+    fillModes(ui.modeSel, MODES, isParticle);
+    lastIsParticle = isParticle;
+  }
+  const want = isParticle ? 'particles' : 'm' + modeIdx;
+  if (ui.modeSel.value !== want) ui.modeSel.value = want;
+
+  setText(ui.btnBg, light ? '☀  Белый фон' : '☾  Чёрный фон');
+  setText(ui.btnTrail, trailOn ? 'След: вкл' : 'След: выкл');
+  ui.btnTrail.disabled = !isParticle;
+  setText(ui.btnToggle, panelOpen ? '−' : '+');
+
+  ui.rZoom.value = SETTINGS.zoom;
+  setText(ui.vZoom, SETTINGS.zoom.toFixed(2) + '×');
+  ui.rSpeed.value = SETTINGS.speed;
+  setText(ui.vSpeed, SETTINGS.speed.toFixed(2) + '×');
+  ui.rFont.value = fontPx;
+  setText(ui.vFont, fontPx + 'px');
+}
 
 // ---------- Кадр ----------
 function render(dt) {
   if (!paused) {
     ax += 1.25 * SETTINGS.speed * dt * dir;
     ay += 1.75 * SETTINGS.speed * dt * dir;
+    time += dt * SETTINGS.speed;
   }
   clearCanvas(cv);
 
@@ -284,29 +320,24 @@ function render(dt) {
     info = 'particles';
     modeLabel = 'Частицы' + (trailOn ? ' +след' : '');
   } else if (model) {
-    const view = { ax, ay, cx, cy, scale, depthCull: SETTINGS.depthCull };
-    const id = MODES[modeIdx].id;
-    if (id === 'shade') drawShade(cv, model, view);
-    else if (id === 'shadow') { drawShadow(cv, model, view); drawWire(cv, model, view); }
-    else if (id === 'dots') drawDots(cv, model, view);
-    else if (id === 'glow') drawGlow(cv, model, view);
-    else if (id === 'density') drawDensity(cv, model, view);
-    else drawWire(cv, model, view);
+    const view = { ax, ay, cx, cy, scale, depthCull: SETTINGS.depthCull, time };
+    const mode = MODES[modeIdx];
+    DRAWERS[mode.id](cv, model, view);
     info = `edges=${model.edges.length / 2}`;
-    modeLabel = `${MODES[modeIdx].label} (${modeIdx + 1}/${MODES.length})`;
+    modeLabel = `${mode.label} (${modeIdx + 1}/${MODES.length})`;
   } else {
     info = 'error';
     modeLabel = '-';
   }
 
   $screen.innerHTML = toHTML(cv);
-  updateTools();
+  syncUI();
 
   if (SETTINGS.showStatus) {
-    const loadInfo = loadErrors.length ? 'LOAD ERROR: ' + loadErrors.join('; ') + ' | ' : '';
+    const load = loadErrors.length ? `LOAD ERROR: ${loadErrors.join('; ')} | ` : '';
     $status.textContent = lastError
-      ? loadInfo + 'ERROR: ' + lastError
-      : loadInfo + `Shape: ${curName} | ${info} | Mode: ${modeLabel} | BG: ${light ? 'white' : 'black'} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | M/1-6=mode B=bg T=trail R=rev Space=pause D=depth N/P=next/prev ESC=reset`;
+      ? load + 'ERROR: ' + lastError
+      : load + `${curName} | ${info} | Mode: ${modeLabel} | BG: ${light ? 'white' : 'black'} | Dir: ${dir > 0 ? '+' : '-'}${paused ? ' [PAUSED]' : ''} | FPS: ${SETTINGS.fps} | Speed: ${SETTINGS.speed.toFixed(2)} | Zoom: ${SETTINGS.zoom.toFixed(2)} | Font: ${fontPx}px | N/P M B T H [] R Space D ESC`;
   }
 }
 
@@ -327,12 +358,31 @@ function frame(now) {
 // ---------- Старт ----------
 async function boot() {
   installStyles();
+  installUI();
   $status.textContent = 'Загрузка фигур...';
   await loadExtras();
+
   WIRE_NAMES = Object.keys(WIREFRAME);
   ALL = [...WIRE_NAMES, ...PARTICLE_NAMES];
   buildSelect();
-  buildTools();
+  ui = createPanel($select, MODES);
+
+  $select.addEventListener('change', () => {
+    loadShape($select.value);
+    $select.blur();
+  });
+  ui.modeSel.addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (v.startsWith('m')) setMode(+v.slice(1));
+    e.target.blur();
+  });
+  ui.btnBg.addEventListener('click', toggleBg);
+  ui.btnTrail.addEventListener('click', toggleTrail);
+  ui.btnToggle.addEventListener('click', togglePanel);
+  ui.rZoom.addEventListener('input', (e) => { SETTINGS.zoom = +e.target.value; });
+  ui.rSpeed.addEventListener('input', (e) => { SETTINGS.speed = +e.target.value; });
+  ui.rFont.addEventListener('input', (e) => setFont(+e.target.value));
+
   layout();
   const hashMatch = location.hash.match(/shape=([^&]+)/);
   loadShape(hashMatch ? decodeURIComponent(hashMatch[1]) : SETTINGS.shape);
