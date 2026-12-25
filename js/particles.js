@@ -12,6 +12,8 @@ export const PARTICLE_NAMES = [
   'starfield', 'smoke', 'confetti', 'quasar', 'eclipse',
   'waterfall', 'swarm', 'ocean_wave', 'storm', 'dust_ring',
   'double_helix', 'portal', 'shockwave', 'firework', 'magnetic',
+  'blizzard', 'sandstorm', 'cherry_blossom', 'solar_flare', 'binary_star',
+  'asteroid_belt', 'campfire', 'whirlpool', 'shooting_star', 'bokeh',
 ];
 export function createParticles(name, rnd = Math.random) {
   const st = { name, rnd, NP: 0, bhAngle: 0, animT: 0, spinY: 0 };
@@ -334,7 +336,7 @@ const SHARED = {
       o[0] = Math.cos(ang) * r;
       o[1] = Math.sin(ang) * r;
       o[2] = p.uz * 0.06;
-      o[3] = 0.1 + 0.6 * Math.pow(Math.max(0, Math.sin(7 * ang + t * 1.5)), 2);
+      o[3] = 0.1 + 0.6 * Math.pow(Math.max(0, Math.sin(7 * ang + t * 1.5)), );
     } else {
       // кольцо у края диска луны, блик бегает по кругу
       o[0] = Math.cos(ang) * 0.42;
@@ -445,6 +447,100 @@ const SHARED = {
     o[1] = R * Math.sin(lam);
     o[2] = xm * Math.sin(phi);
     o[3] = 0.2 + 0.8 * Math.abs(Math.sin(lam));
+  },
+  blizzard(p, t, o) {
+    const fl = frac(p.ra + t * (0.18 + 0.16 * p.rb));
+    const gust = Math.sin(t * 1.4 + p.rc * 6);
+    o[0] = (2 * p.rb - 1) * 0.95 + 0.4 * (1 - 2 * fl) + 0.08 * gust;
+    o[1] = 1 - 2 * fl;
+    o[2] = (2 * p.rc - 1) * 0.95 + 0.1 * Math.sin(t * 1.1 + p.ra * 12);
+    o[3] = 0.5 + 0.5 * p.rb;
+  },
+  sandstorm(p, t, o) {
+    const fl = frac(p.ra + t * (0.45 + 0.35 * p.rb));
+    o[0] = -1.1 + 2.2 * fl;
+    o[1] = -0.85 + 0.65 * p.rb + 0.06 * Math.sin(t * 4 + p.ra * 30 + fl * 12);
+    o[2] = (2 * p.rc - 1) * 0.9 + 0.08 * Math.sin(t * 3 + p.rb * 20);
+    o[3] = 0.15 + 0.35 * p.rc + 0.25 * (1 - fl);
+  },
+  cherry_blossom(p, t, o) {
+    const fl = frac(p.ra + t * (0.06 + 0.05 * p.rb));
+    o[0] = (2 * p.rb - 1) * 0.95 + 0.25 * Math.sin(t * 1.2 + p.ra * TAU + fl * 6);
+    o[1] = 1 - 2 * fl;
+    o[2] = (2 * p.rc - 1) * 0.95 + 0.2 * Math.cos(t + p.rc * TAU);
+    o[3] = 0.4 + 0.6 * Math.abs(Math.sin(t * 3 + p.ra * 40));
+  },
+  solar_flare(p, t, o) {
+    if (p.rc < 0.7) {
+      const rad = 0.55 + 0.03 * Math.sin(4 * t + 6 * p.ux + 4 * p.uz);
+      o[0] = p.ux * rad; o[1] = p.uy * rad; o[2] = p.uz * rad;
+      o[3] = 0.65 + 0.35 * p.rb;
+    } else {
+      const s = frac(p.ra + t * 0.2);
+      const r = 0.55 + 0.5 * s;
+      o[0] = p.ux * r; o[1] = p.uy * r; o[2] = p.uz * r;
+      o[3] = (1 - s) * (0.7 + 0.3 * p.rc);
+    }
+  },
+  binary_star(p, t, o) {
+    const isA = p.rc < 0.5;
+    const a = t * 0.9 + (isA ? 0 : Math.PI);
+    const cx = Math.cos(a) * 0.55;
+    const cz = Math.sin(a) * 0.55;
+    const cy = 0.18 * Math.sin(2 * a + t * 0.5);
+    const r = 0.05 + 0.15 * p.ra;
+    o[0] = cx + p.ux * r;
+    o[1] = cy + p.uy * r;
+    o[2] = cz + p.uz * r;
+    o[3] = (1 - p.ra * 0.7) * (isA ? 0.85 + 0.15 * Math.sin(t * 3) : 0.7 + 0.3 * Math.sin(t * 2 + 2));
+  },
+  asteroid_belt(p, t, o) {
+    const rad = 0.6 + 0.38 * p.ra;
+    const a = p.rb * TAU + t * (0.7 / (0.4 + rad));
+    o[0] = Math.cos(a) * rad;
+    o[1] = (p.rc - 0.5) * 0.14 + 0.02 * Math.sin(t * 2 + p.ra * 20);
+    o[2] = Math.sin(a) * rad;
+    const clump = 0.5 + 0.5 * Math.sin(6 * p.rb * TAU + t * 0.4);
+    o[3] = 0.25 + 0.75 * clump * (0.5 + 0.5 * p.rc);
+  },
+  campfire(p, t, o) {
+    if (p.rc < 0.22) {
+      o[0] = (2 * p.rb - 1) * 0.7;
+      o[1] = -0.85 + 0.06 * p.ra;
+      o[2] = (2 * p.ra - 1) * 0.12;
+      o[3] = 0.25 + 0.25 * p.rb;
+    } else {
+      const fl = frac(p.ra + t * (0.55 + 0.45 * p.rb));
+      const w = 0.42 * (1 - fl) + 0.04;
+      o[0] = p.ux * w + 0.1 * Math.sin(t * 5 + p.ra * 25) * fl;
+      o[1] = -0.85 + 1.15 * fl;
+      o[2] = p.uz * w + 0.1 * Math.cos(t * 4.2 + p.rb * 25) * fl;
+      o[3] = (1 - fl) * (0.75 + 0.25 * Math.sin(t * 11 + p.ra * 40));
+    }
+  },
+  whirlpool(p, t, o) {
+    const hh = frac(p.ra + t * 0.22);
+    const rad = 0.08 + 0.88 * (1 - hh);
+    const ang = p.rb * TAU - t * (1.5 + 2 * hh) + 4 * (1 - hh);
+    o[0] = Math.cos(ang) * rad;
+    o[1] = 0.95 - 1.9 * hh;
+    o[2] = Math.sin(ang) * rad;
+    o[3] = 0.35 + 0.5 * hh;
+  },
+  shooting_star(p, t, o) {
+    const g = Math.floor(p.rc * 5);
+    const ph = frac(t * 0.25 + g / 5);
+    const f = frac(ph - p.rb * 0.3);
+    o[0] = 1.1 - 2.2 * f + (p.ra - 0.5) * 0.05;
+    o[1] = 1.0 - 2.0 * f + (p.rb - 0.5) * 0.1;
+    o[2] = frac(g * 0.618) * 1.6 - 0.8 + (p.ra - 0.5) * 0.05;
+    o[3] = Math.pow(1 - p.rb, 2) * (0.3 + 0.7 * Math.sin(Math.PI * f));
+  },
+  bokeh(p, t, o) {
+    o[0] = (2 * p.ra - 1) * 0.9 + 0.15 * Math.sin(t * 0.5 + p.rb * TAU);
+    o[1] = (2 * p.rb - 1) * 0.9 + 0.15 * Math.cos(t * 0.4 + p.rc * TAU);
+    o[2] = (2 * p.rc - 1) * 0.9;
+    o[3] = 0.2 + 0.8 * Math.pow(Math.max(0, Math.sin(t * 0.9 + p.ra * TAU)), 2);
   },
 };
 function renderShared(st, env) {
