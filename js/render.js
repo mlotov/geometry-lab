@@ -323,7 +323,7 @@ export function toHTML(cv) {
 // ---------- Макс. графика: Canvas 2D ----------
 const HD_DARK = ['#4a3cff', '#22c8ff', '#eaffff'];   // даль → середина → близь
 const HD_LIGHT = ['#aab4c8', '#3d5a99', '#0a1430'];
-const HD = { blur: true, bg: null, bgKey: '' };
+const HD = { blur: true };
 export function setHDBlur(on) { HD.blur = !!on; }
 function mixHex(a, b, t) {
   const out = [];
@@ -351,22 +351,14 @@ function projectPx(V, v) {
     return [v.cx + x3 * k, v.cy - y2 * k, -d];
   });
 }
+// Фон всегда сплошной: чёрный (тёмная тема) или белый (светлая).
 function hdBackground(ctx, W, H, light) {
-  const cx = W / 2, cy = H / 2;
-  const key = `${W}x${H}${light ? 'L' : 'D'}`;
-  if (HD.bgKey !== key) {
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.75);
-    g.addColorStop(0, light ? '#ffffff' : '#0b1020');
-    g.addColorStop(1, light ? '#dde3ee' : '#000000');
-    HD.bg = g;
-    HD.bgKey = key;
-  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.shadowBlur = 0;
   ctx.shadowColor = 'transparent';
-  ctx.fillStyle = HD.bg;
+  ctx.fillStyle = light ? '#ffffff' : '#000000';
   ctx.fillRect(0, 0, W, H);
 }
 export function drawHD(ctx, W, H, m, v, light) {
@@ -374,28 +366,7 @@ export function drawHD(ctx, W, H, m, v, light) {
   const P = projectPx(m.V, v);
   const E = m.E;
   const stops = light ? HD_LIGHT : HD_DARK;
-  // Пол: световое пятно и тень фигуры.
-  const ring = [];
-  for (let i = 0; i < RING; i++) {
-    const a = (i / RING) * TAU;
-    ring.push([1.6 * Math.cos(a), FLOOR_Y, 1.6 * Math.sin(a)]);
-  }
-  const PR = projectPx(ring, v);
-  const PC = projectPx([[0, FLOOR_Y, 0]], v)[0];
-  let rIn = Infinity;
-  for (const p of PR) rIn = Math.min(rIn, Math.hypot(p[0] - PC[0], p[1] - PC[1]));
-  if (rIn > 2) {
-    const g = ctx.createRadialGradient(PC[0], PC[1], 0, PC[0], PC[1], rIn);
-    g.addColorStop(0, light ? 'rgba(20,40,90,0.10)' : 'rgba(70,100,200,0.28)');
-    g.addColorStop(1, light ? 'rgba(20,40,90,0)' : 'rgba(70,100,200,0)');
-    ctx.beginPath();
-    for (let i = 0; i < PR.length; i++) {
-      if (i) ctx.lineTo(PR[i][0], PR[i][1]); else ctx.moveTo(PR[i][0], PR[i][1]);
-    }
-    ctx.closePath();
-    ctx.fillStyle = g;
-    ctx.fill();
-  }
+  // Тень на полу: серые линии (на чёрном фоне), тёмные на белом.
   const sh = m.V.map(([x, y, z]) => [x - LIGHT_X * (y - FLOOR_Y), FLOOR_Y, z - LIGHT_Z * (y - FLOOR_Y)]);
   const PS = projectPx(sh, v);
   ctx.beginPath();
@@ -408,9 +379,9 @@ export function drawHD(ctx, W, H, m, v, light) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const sw = Math.max(1.5, v.scale * 0.05);
-  for (const [k, a] of [[1, 0.10], [0.55, 0.14], [0.25, 0.2]]) {
+  for (const [k, a] of [[1, 0.12], [0.55, 0.16], [0.25, 0.22]]) {
     ctx.lineWidth = sw * k;
-    ctx.strokeStyle = light ? `rgba(15,25,50,${a})` : `rgba(0,0,0,${Math.min(1, a * 1.6)})`;
+    ctx.strokeStyle = light ? `rgba(15,25,50,${a})` : `rgba(160,160,160,${a})`;
     ctx.stroke();
   }
   // Рёбра: 8 слоёв по глубине, от дальних к ближним.
