@@ -31,6 +31,7 @@ const EXTRA_FILES = [
   './shapes21.js',
   './shapes22.js',
   './shapes23.js',
+  './shapes24.js',
   './shapes-extra.js',
 ];
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };
