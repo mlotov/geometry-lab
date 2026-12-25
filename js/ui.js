@@ -1,136 +1,137 @@
-// js/ui.js
-// Панель управления и тема. Здесь только DOM и CSS, логика в main.js.
+// ui.js — DOM и CSS панели управления. Геометрию и рисование не трогает.
 
 const CSS = `
-html, body { background: #000; margin: 0; }
-html.light, html.light body { background: #fff !important; }
-#status { color: #8a8a8a; border-top: 1px solid #1f1f1f; }
-html.light #status { color: #444; background: #fff; border-color: #e4e4e4; }
-
-#panel {
-  position: fixed; top: 12px; right: 12px; z-index: 20; width: 250px;
-  font: 12px/1.45 "Segoe UI", system-ui, sans-serif; color: #ddd;
-  background: rgba(18, 18, 18, 0.86); border: 1px solid #2c2c2c; border-radius: 12px;
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px);
-}
-#panel .ph {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 9px 12px; border-bottom: 1px solid #262626;
-}
-#panel .ph .t { color: #eee; font-weight: 600; letter-spacing: 0.3px; }
-#panel .ph .t small { color: #777; font-weight: 400; margin-left: 6px; }
-#panel .pb { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 11px; }
-#panel.collapsed .pb { display: none; }
-#panel .row { display: flex; flex-direction: column; gap: 5px; }
-#panel .lbl {
-  display: flex; justify-content: space-between; align-items: center;
-  color: #8d8d8d; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px;
-}
-#panel .lbl .val { color: #bbb; text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-#panel select, #panel button, #panel #shapeSelect {
-  font: inherit; color: #eee; background: #1c1c1c; border: 1px solid #363636; border-radius: 7px;
-  padding: 6px 8px; width: 100%; box-sizing: border-box; cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-#panel #shapeSelect { position: static !important; opacity: 1 !important; top: auto !important; right: auto !important; }
-#panel button:hover, #panel select:hover { background: #252525; border-color: #4a4a4a; }
-#panel select:focus, #panel button:focus-visible { outline: none; border-color: #6d8cff; }
-#panel button:disabled, #panel select:disabled { opacity: 0.4; cursor: default; }
-#panel .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-#panel input[type=range] { width: 100%; accent-color: #6d8cff; margin: 2px 0; }
-#panel .ghost { width: auto; padding: 1px 9px; font-size: 14px; line-height: 1.2; }
-#panel .hint { color: #666; font-size: 10.5px; line-height: 1.6; border-top: 1px solid #262626; padding-top: 9px; }
-
-html.light #panel { background: rgba(255, 255, 255, 0.9); color: #222; border-color: #d6d6d6; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); }
-html.light #panel .ph { border-color: #e6e6e6; }
-html.light #panel .ph .t { color: #111; }
-html.light #panel .lbl { color: #777; }
-html.light #panel .lbl .val { color: #333; }
-html.light #panel select, html.light #panel button, html.light #panel #shapeSelect { background: #f5f5f5; color: #222; border-color: #cfcfcf; }
-html.light #panel button:hover, html.light #panel select:hover { background: #ececec; }
-html.light #panel .hint { color: #888; border-color: #e6e6e6; }
+#panel{position:fixed;top:8px;right:8px;width:260px;max-height:calc(100vh - 16px);overflow:auto;z-index:10;box-sizing:border-box;padding:8px 10px;border:1px solid #333;border-radius:10px;background:rgba(18,18,18,.88);color:#ddd;font:12px/1.35 system-ui,"Segoe UI",sans-serif;backdrop-filter:blur(4px)}
+html.light #panel{background:rgba(255,255,255,.92);color:#222;border-color:#bbb}
+#panel .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#panel .pt{font-size:11px;letter-spacing:.08em;opacity:.7}
+#panel .tgl{width:auto!important;padding:0 10px!important}
+#panel .sec{margin-top:8px;padding-top:6px;border-top:1px solid #333}
+html.light #panel .sec{border-top-color:#ccc}
+#panel .sec-t{font-size:10px;text-transform:uppercase;letter-spacing:.1em;opacity:.55;margin-bottom:4px}
+#panel select,#panel button{width:100%;box-sizing:border-box;margin:2px 0;padding:4px 6px;border:1px solid #444;border-radius:6px;background:#222;color:inherit;font:inherit;cursor:pointer}
+html.light #panel select,html.light #panel button{background:#f2f2f2;border-color:#bbb}
+#panel button:disabled,#panel select:disabled{opacity:.4;cursor:default}
+#panel .row{margin:4px 0}
+#panel .row-top{display:flex;justify-content:space-between;font-size:11px;opacity:.85}
+#panel input[type=range]{width:100%;margin:2px 0}
+#panel .pair{display:flex;gap:6px}
+#panel .pair button{flex:1}
+#panel .hint{font-size:10px;opacity:.6;margin-top:4px;min-height:1.2em}
+#pBody.collapsed{display:none}
 `;
 
 export function installUI() {
-  const st = document.createElement('style');
-  st.textContent = CSS;
-  document.head.append(st);
+  if (document.getElementById('ui-style')) return;
+  const s = document.createElement('style');
+  s.id = 'ui-style';
+  s.textContent = CSS;
+  document.head.appendChild(s);
 }
 
-function el(tag, attrs = {}, ...kids) {
+const el = (tag, cls, text) => {
   const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') n.className = v;
-    else n.setAttribute(k, v);
-  }
-  n.append(...kids);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
   return n;
+};
+
+function button(text) {
+  const b = el('button', '', text);
+  b.type = 'button';
+  b.addEventListener('mousedown', e => e.preventDefault());
+  return b;
 }
 
-// Список режимов в селекторе. В режиме частиц показывается одна строка
+function section(title) {
+  const s = el('div', 'sec');
+  s.append(el('div', 'sec-t', title));
+  return s;
+}
+
+function sliderRow(parent, label, min, max, step, value) {
+  const row = el('div', 'row');
+  const out = el('span', '', '');
+  const top = el('div', 'row-top');
+  top.append(el('span', '', label), out);
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.value = value;
+  row.append(top, input);
+  parent.append(row);
+  return { input, out };
+}
+
 export function fillModes(sel, modes, particle) {
+  sel.innerHTML = '';
   if (particle) {
-    sel.replaceChildren(new Option('Частицы (особая фигура)', 'particles'));
-  } else {
-    sel.replaceChildren(...modes.map((m, i) => {
-      const o = new Option(`${i + 1}. ${m.label}`, 'm' + i);
-      o.title = m.hint;
-      return o;
-    }));
+    sel.add(new Option('Частицы (особая фигура)', 'particles'));
+    sel.disabled = true;
+    return;
   }
-  sel.disabled = particle;
+  sel.disabled = false;
+  modes.forEach((m, i) => sel.add(new Option(`${i + 1}. ${m.label}`, 'm' + i)));
 }
 
-function row(label, ...content) {
-  return el('div', { class: 'row' }, el('div', { class: 'lbl' }, label), ...content);
-}
+export function createPanel(shapeSelect, modes, presets) {
+  const panel = el('div');
+  panel.id = 'panel';
 
-function slider(label, id, min, max, step) {
-  const val = el('span', { class: 'val' });
-  const input = el('input', { type: 'range', id, min: String(min), max: String(max), step: String(step) });
-  const wrap = el('div', { class: 'row' }, el('div', { class: 'lbl' }, label, val), input);
-  return { wrap, input, val };
-}
+  const btnToggle = button('▾');
+  btnToggle.className = 'tgl';
+  const head = el('div', 'ph');
+  head.append(el('span', 'pt', 'ПАНЕЛЬ · H'), btnToggle);
 
-export function createPanel(shapeSelect, modes) {
-  const btnToggle = el('button', { type: 'button', class: 'ghost', title: 'Свернуть панель (H)' }, '−');
-  const head = el('div', { class: 'ph' },
-    el('div', { class: 't' }, 'Rotating Shapes', el('small', {}, 'ASCII 3D')),
-    btnToggle);
+  const body = el('div');
+  body.id = 'pBody';
 
-  const modeSel = el('select', { id: 'modeSelect', title: 'Режим отрисовки (M)' });
+  const secShape = section('Фигура');
+  shapeSelect.style.width = '100%';
+  secShape.append(shapeSelect);
+
+  const secMode = section('Режим');
+  const modeSel = el('select');
+  modeSel.id = 'modeSelect';
+  const hint = el('div', 'hint');
+  secMode.append(modeSel, hint);
   fillModes(modeSel, modes, false);
 
-  const btnBg = el('button', { type: 'button' }, '');
-  const btnTrail = el('button', { type: 'button' }, '');
-  const btns = el('div', { class: 'grid2' }, btnBg, btnTrail);
+  const secRot = section('Вращение');
+  const rotSel = el('select');
+  rotSel.id = 'rotPreset';
+  for (const [id, p] of Object.entries(presets)) rotSel.add(new Option(p.label, id));
+  rotSel.add(new Option('Своя скорость', 'custom'));
+  rotSel.value = 'auto';
+  secRot.append(rotSel);
+  const sx = sliderRow(secRot, 'Скорость X', -4, 4, 0.05, 1.25);
+  const sy = sliderRow(secRot, 'Скорость Y', -4, 4, 0.05, 1.75);
+  const sz = sliderRow(secRot, 'Скорость Z', -4, 4, 0.05, 0);
+  const ax = sliderRow(secRot, 'Угол X, °', 0, 359, 1, 0);
+  const ay = sliderRow(secRot, 'Угол Y, °', 0, 359, 1, 0);
+  const az = sliderRow(secRot, 'Угол Z, °', 0, 359, 1, 0);
+  const btnResetRot = button('Сбросить углы');
+  secRot.append(btnResetRot, el('div', 'hint', 'Тяните мышью по фигуре — вращение вручную'));
 
-  const z = slider('Масштаб', 'rZoom', 0.15, 1.8, 0.01);
-  const s = slider('Скорость', 'rSpeed', 0.1, 5, 0.01);
-  const f = slider('Шрифт', 'rFont', 8, 22, 1);
+  const secView = section('Вид');
+  const zoom = sliderRow(secView, 'Масштаб', 0.15, 1.8, 0.01, 0.65);
+  const speed = sliderRow(secView, 'Скорость', 0.1, 5, 0.01, 1);
+  const font = sliderRow(secView, 'Шрифт, px', 8, 22, 1, 14);
+  const pair = el('div', 'pair');
+  const btnBg = button('');
+  const btnTrail = button('');
+  pair.append(btnBg, btnTrail);
+  secView.append(pair);
 
-  const hint = el('div', { class: 'hint' },
-    'N/P фигура · M режим · 1–0 режимы · B фон · T след · [ ] шрифт · Z/X зум · ←/→ скорость · ↑/↓ FPS · R реверс · Space пауза · D глубина · H панель · Esc сброс');
-
-  const body = el('div', { id: 'pBody', class: 'pb' },
-    row('Фигура', shapeSelect),
-    row('Режим', modeSel),
-    btns,
-    z.wrap, s.wrap, f.wrap,
-    hint);
-
-  const panel = el('div', { id: 'panel' }, head, body);
+  body.append(secShape, secMode, secRot, secView);
+  panel.append(head, body);
   document.body.append(panel);
 
-  // Кнопки не забирают фокус, иначе Space нажмёт кнопку вместо паузы
-  for (const b of [btnToggle, btnBg, btnTrail]) {
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-  }
-
   return {
-    panel, btnToggle, modeSel, btnBg, btnTrail,
-    rZoom: z.input, vZoom: z.val,
-    rSpeed: s.input, vSpeed: s.val,
-    rFont: f.input, vFont: f.val,
+    panel, body, btnToggle, shapeSel: shapeSelect, modeSel, hint, rotSel,
+    sx, sy, sz, ax, ay, az, btnResetRot,
+    zoom, speed, font, btnBg, btnTrail,
   };
 }
