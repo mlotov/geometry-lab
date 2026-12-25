@@ -58,6 +58,16 @@ const EXTRA_FILES = [
   './shapes48.js',
   './shapes49.js',
   './shapes50.js',
+  './shapes51.js',
+  './shapes52.js',
+  './shapes53.js',
+  './shapes54.js',
+  './shapes55.js',
+  './shapes56.js',
+  './shapes57.js',
+  './shapes58.js',
+  './shapes59.js',
+  './shapes60.js',
   './shapes-extra.js',
 ];
 // ---------- порядок в списке фигур ----------
@@ -80,7 +90,9 @@ const SHAPE_CATS = [
     pyramid_grid spiral_pyramid pyramid_stack neural_net complete_graph petersen
     heptagonal_prism octagonal_bipyramid triakis_tetrahedron triakis_octahedron oblique_prism
     twisted_antiprism octa_in_cube heptagonal_antiprism square_cupola pentagonal_cupola
-    rhombic_triacontahedron square_gyrobicupola penteract twisted_cube
+    rhombic_triacontahedron square_gyrobicupola penteract twisted_cube binary_tree
+    decagonal_prism octagonal_antiprism triangular_cupola hexagonal_cupola helical_prism
+    hollow_dodecahedron octahedron_geodesic prism_ring pentagonal_gyrobicupola dodeca_in_icosa
   `],
   ['Кривые и узлы', `
     helix dna torusknot trefoil figure8 heart rose spiro vortex phi spiralcone
@@ -92,6 +104,8 @@ const SHAPE_CATS = [
     lemniscate_ribbon sine_ribbon hopf
     clelia_curve conical_spiral superellipse torus_knot_52 hypotrochoid_3d butterfly_curve
     epitrochoid spherical_lissajous magnetic_field_line gosper_curve sierpinski_arrowhead levy_c_curve
+    clothoid catenary rhodonea tractrix_curve fermat_spiral torus_knot_35 involute cassini_oval
+    wobble_helix bifolium
   `],
   ['Поверхности', `
     torus sphere klein mobius hyperboloid catenoid helicoid enneper saddle supershape
@@ -103,7 +117,8 @@ const SHAPE_CATS = [
     globe fibonacci_sphere nested_spheres
     monkey_saddle trefoil_tube roman_surface twisted_torus bounded_saddle rounded_square_torus
     hyperboloid_two_sheet rosette_torus teardrop triple_twist_band golf_ball soap_foam
-    astroidal_ellipsoid braid_torus
+    astroidal_ellipsoid braid_torus elliptic_torus peanut_surface rolled_spiral_tube arch_surface
+    fluted_column catenary_patch spiral_ramp scallop_shell lissajous_tube twisted_square_tube
   `],
   ['Природа', `
     tree seashell flower lotus nautilus urchin mushroom toadstool butterfly fern
@@ -111,7 +126,8 @@ const SHAPE_CATS = [
     snail volcano mountain sprout pumpkin cactus pine starfish cloud wheat bird owl
     crab bean beehive honeycomb monkey lightning
     dragonfly scorpion seahorse bat ladybug strawberry pineapple peacock dolphin penguin
-    frog palm_tree
+    frog palm_tree octopus stingray shark beetle spider ant bee flamingo koala panda elephant
+    deer squirrel
   `],
   ['Здания и сооружения', `
     house castle city lighthouse windmill pagoda arch_bridge clock_tower skyscraper
@@ -119,12 +135,16 @@ const SHAPE_CATS = [
     roller_coaster lamp_post stone_arch pillar_row catenary_arch stairs spiral_stairs
     ziggurat tent
     aqueduct obelisk stepwell rotunda minaret greenhouse water_tower barn chapel silo
-    plaza_fountain gazebo
+    plaza_fountain gazebo stadium train_station hangar observatory cloister radio_tower dam pier
+    fort big_top
   `],
   ['Транспорт и механика', `
     car rocket boat anchor gyroscope gear cycloid_wheel wagon_wheel spring chain
     wrench hammer anvil
-    bulldozer crane forklift tractor wind_turbine crankshaft
+    bulldozer crane forklift tractor wind_turbine crankshaft bicycle submarine sailboat
+    ship_wheel lifebuoy propeller pirate_ship combine_harvester cement_mixer fire_truck tram
+    steam_train motorcycle helicopter glider tank tugboat theodolite printing_press turning_lathe
+    water_wheel pulley_block winch forge bellows grindstone astrolabe
   `],
   ['Предметы', `
     vase cup bottle lantern chair table bookshelf umbrella key bucket spoon fork
@@ -140,19 +160,35 @@ const SHAPE_CATS = [
     puzzle_cube skateboard tennis_ball bowling_pin chess_rook magnifier piggy_bank
     typewriter sewing_machine binoculars barometer orrery bagpipes samovar caliper periscope
     slide_rule soldering_iron clamp chisel saxophone kaleidoscope music_box lava_lamp
-    origami_crane zeppelin
+    origami_crane zeppelin abacus protractor drafting_triangle sundial fedora sneaker high_heel
+    eyeglasses necktie scarf mitten backpack handbag belt_buckle wristwatch earring stethoscope
+    microscope erlenmeyer test_tubes petri_dish thermometer pill_capsule first_aid_cross telescope
+    sextant trident diving_helmet lawn_mower wheelbarrow shovel rake watering_can hammock birdcage
+    fishing_rod boomerang sombrero
+  `],
+  ['Спорт и игры', `
+    baseball_bat shuttlecock dartboard kettlebell surfboard ski_poles barbell table_tennis
+    whistle roller_skate boxing_glove
+  `],
+  ['Музыка', `
+    violin grand_piano trumpet drum_kit harmonica flute harp vinyl_record cassette accordion
+    treble_clef gramophone
   `],
   ['Орбы и интерфейс', `
     orb_stack orb_cluster halo_ring voice_ring voice_wave shock_rings pulse_orb
     signal_arcs orb_echo nova_orb bead_ring orb_grid voice_stack hud_dial radar_sweep
     eq_bars waveform_tube drop_ripples electron_orbits orb_cube beacon orb_lattice
     orb_spiral comet_orbs beaded_helix ribbon_loop orbit_rings atom
-    orb_tunnel spectrum_ring data_pillar focus_reticle wave_sphere radial_menu
+    orb_tunnel spectrum_ring data_pillar focus_reticle wave_sphere radial_menu loading_ring hex_hud
+    progress_arc azimuth_ring iris_ring beacon_stack molecule_orb scan_lines pulse_helix matrix_ring
   `],
   ['Космос и фэнтези', `
     moon sun satellite ufo saturn asteroid constellation rune_circle portal_arch
     sword shield potion wand feather chalice amulet crystal_shard crystal_cluster
     ring_gem accretion_disc wormhole_throat star_gate comet_tail crystal_cave wizard_hat
+    space_station rover lunar_lander satellite_dish launch_tower solar_panel astronaut_helmet
+    flag_pole planet_rings dyson_sphere nebula_cloud magnetar quasar_jet space_elevator dyson_ring
+    generation_ship gravity_well dragon_egg magic_lamp crystal_heart phoenix
   `],
 ].map(([label, s]) => [label, s.trim().split(/\s+/)]);
 const DEFAULTS = { zoom: 0.65, speed: 1.0, fps: 30, depthCull: true };

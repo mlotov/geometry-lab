@@ -23,6 +23,16 @@ function ringXY(g, n, r, cx = 0, cy = 0, z = 0) {
   return ids;
 }
 
+function ringYZ(g, n, r, x = 0, cy = 0, cz = 0) {
+  const ids = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    ids.push(g.v(x, cy + Math.cos(a) * r, cz + Math.sin(a) * r));
+  }
+  g.poly(ids, true);
+  return ids;
+}
+
 function tube(g, A, B) {
   const n = Math.min(A.length, B.length);
   for (let i = 0; i < n; i++) {
